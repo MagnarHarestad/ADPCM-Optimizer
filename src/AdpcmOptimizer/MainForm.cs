@@ -7,13 +7,14 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static AdpcmOptimizer.SettingsLayout;
 
 namespace AdpcmOptimizer;
 
 public sealed class MainForm : Form
 {
-    private readonly TextBox txtInput = new() { Width = 460 };
-    private readonly TextBox txtOutput = new() { Width = 460 };
+    private readonly TextBox txtInput = new DarkTextBox { Width = 460 };
+    private readonly TextBox txtOutput = new DarkTextBox { Width = 460 };
 
     // AutoSize + a MinimumSize floor (instead of a fixed Width) so the button always grows to
     // fit its own text at whatever DPI/font-scaling is actually in effect -- a hardcoded pixel
@@ -22,57 +23,68 @@ public sealed class MainForm : Form
     private readonly Button btnBrowseOutput = new() { Text = "Browse...", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(100, 0) };
     private readonly Button btnCopyOutputFromInput = new() { Text = "Copy from Input", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
 
-    private readonly TextBox txtSampleRate = new() { Width = 110, Text = "48000" };
-    private readonly TextBox txtBitDepth = new() { Width = 110, Text = "16", ReadOnly = true };
-    private readonly RadioButton rbStereo = new() { Text = "Stereo", AutoSize = true, Checked = true };
-    private readonly RadioButton rbMono = new() { Text = "Mono", AutoSize = true };
-    private readonly TextBox txtLufs = new() { Width = 110, Text = "-11" };
-    private readonly TextBox txtTruePeak = new() { Width = 110, Text = "-2" };
-    private readonly CheckBox chkLowpassEnabled = new() { Text = "Enable", AutoSize = true, Checked = true };
-    private readonly TextBox txtLowpass = new() { Width = 110, Text = "16000" };
-    private readonly CheckBox chkDcEnabled = new() { Text = "Enable", AutoSize = true, Checked = true };
-    private readonly TextBox txtDcOffset = new() { Width = 110, Text = "0" };
-    private readonly CheckBox chkSilencePaddingEnabled = new() { Text = "Enable", AutoSize = true, Checked = false };
-    private readonly TextBox txtSilencePaddingSeconds = new() { Width = 110, Text = "0" };
-    private readonly ComboBox cmbDither = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
-    private readonly CheckBox chkNormEnabled = new() { Text = "Enable", AutoSize = true, Checked = true };
-    private readonly CheckBox chkLufsPriority = new() { Text = "Prioritize LUFS over True Peak ceiling (still hard-capped at 0 dBTP)", AutoSize = true };
+    private readonly TextBox txtSampleRate = new DarkTextBox { Width = 90, Text = "48000" };
+    private readonly TextBox txtBitDepth = new DarkTextBox { Width = 50, Text = "16", ReadOnly = true };
+    private readonly RadioButton rbStereo = new DarkRadioButton { Text = "Stereo", AutoSize = true, Checked = true };
+    private readonly RadioButton rbMono = new DarkRadioButton { Text = "Mono", AutoSize = true };
+    private readonly TextBox txtLufs = new DarkTextBox { Width = 70, Text = "-11" };
+    private readonly TextBox txtTruePeak = new DarkTextBox { Width = 70, Text = "-2" };
+    private readonly CheckBox chkLowpassEnabled = new DarkCheckBox { Text = "Enable", AutoSize = true, Checked = true };
+    private readonly TextBox txtLowpass = new DarkTextBox { Width = 90, Text = "16000" };
+    private readonly CheckBox chkDcEnabled = new DarkCheckBox { Text = "Enable", AutoSize = true, Checked = true };
+    private readonly TextBox txtDcOffset = new DarkTextBox { Width = 90, Text = "0" };
+    private readonly CheckBox chkSilencePaddingEnabled = new DarkCheckBox { Text = "Enable", AutoSize = true, Checked = false };
+    private readonly TextBox txtSilencePaddingSeconds = new DarkTextBox { Width = 90, Text = "0" };
+    private readonly ComboBox cmbDither = new DarkComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly CheckBox chkNormEnabled = new DarkCheckBox { Text = "Enable", AutoSize = true, Checked = true };
+    private readonly CheckBox chkLufsPriority = new DarkCheckBox { Text = "Prioritize LUFS over True Peak ceiling (still hard-capped at 0 dBTP)", AutoSize = true };
 
-    private readonly TextBox txtBlockSize = new() { Width = 110, Text = "8" };
-    private readonly RadioButton rbNoiseOn = new() { Text = "On", AutoSize = true };
-    private readonly RadioButton rbNoiseOff = new() { Text = "Off", AutoSize = true, Checked = true };
-    private readonly TextBox txtLookahead = new() { Width = 110, Text = "10" };
-    private readonly TextBox txtOptimizeLookaheadSpec = new() { Width = 200, Text = "9-11" };
-    private readonly TextBox txtOptimizeLowpassCutoffsSpec = new() { Width = 260, Text = "" };
-    private readonly TextBox txtExcerptCoverage = new() { Width = 110, Text = "100" };
-    private readonly TextBox txtExcerptSegment = new() { Width = 110, Text = "3" };
-    private readonly Label lblExcerptInfo = new() { AutoSize = true, ForeColor = Color.Gray };
+    private readonly TextBox txtBlockSize = new DarkTextBox { Width = 50, Text = "8" };
+    private readonly RadioButton rbNoiseOn = new DarkRadioButton { Text = "On", AutoSize = true };
+    private readonly RadioButton rbNoiseOff = new DarkRadioButton { Text = "Off", AutoSize = true, Checked = true };
+    private readonly TextBox txtLookahead = new DarkTextBox { Width = 50, Text = "10" };
+    private readonly TextBox txtOptimizeLookaheadSpec = new DarkTextBox { Width = 180, Text = "9-11" };
+    private readonly TextBox txtOptimizeLowpassCutoffsSpec = new DarkTextBox { Width = 180, Text = "" };
+    private readonly TextBox txtExcerptCoverage = new DarkTextBox { Width = 70, Text = "100" };
+    private readonly TextBox txtExcerptSegment = new DarkTextBox { Width = 70, Text = "3" };
+    private readonly Label lblExcerptInfo = DarkTheme.AsMuted(new Label { AutoSize = true });
+    private readonly ComboBox cmbAmigaTemplate = new DarkComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+    private readonly TextBox txtAbInterval = new DarkTextBox { Width = 90, Text = "3000" };
 
-    private readonly Button btnConvert = new() { Text = "Convert", Width = 140, Height = 34 };
-    private readonly Button btnOptimize = new() { Text = "Optimize & Convert", Width = 180, Height = 34 };
-    private readonly Button btnPreviewOriginal = new() { Text = "Preview Original", Width = 150, Height = 34 };
-    private readonly Button btnPreviewDecoded = new() { Text = "Preview Decoded", Width = 150, Height = 34 };
-    private readonly Button btnAB = new() { Text = "A/B Compare", Width = 150, Height = 34 };
-    private readonly ProgressBar progress = new() { Dock = DockStyle.Fill, Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Visible = false };
-    private readonly Label lblStatus = new() { AutoSize = true, Text = "Ready." };
-    private readonly TextBox txtLog = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, ReadOnly = true, Dock = DockStyle.Fill, Font = new Font(FontFamily.GenericMonospace, 9.0f) };
+    // Command toolbar (MagSpriteEd-style): hamburger menu + icon/text commands. "&&" because a
+    // single '&' in ToolStrip text is a mnemonic marker and would swallow the character.
+    private readonly ToolStrip toolbar = new() { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 4), CanOverflow = false };
+    private readonly ToolStripDropDownButton menuButton = new() { DisplayStyle = ToolStripItemDisplayStyle.Image, ToolTipText = "Menu", ShowDropDownArrow = false };
+    private readonly ToolStripButton btnConvert = new("Convert") { ToolTipText = "Convert the input with the current settings" };
+    private readonly ToolStripButton btnOptimize = new("Optimize && Convert") { ToolTipText = "Try every lookahead / noise shaping / lowpass candidate, then convert with the best-scoring one" };
+    private readonly ToolStripButton btnPreviewOriginal = new("Preview Original") { ToolTipText = "Play the input file" };
+    private readonly ToolStripButton btnPreviewDecoded = new("Preview Decoded") { ToolTipText = "Play the encoded output file, decoded" };
+    private readonly ToolStripButton btnAB = new("A/B Compare") { ToolTipText = "Alternate between original and decoded output, sample-synced, with a live spectrum" };
+    private readonly ToolStripButton btnOpenReport = new("Report History") { ToolTipText = "Browse past Optimize & Convert runs", Alignment = ToolStripItemAlignment.Right };
+
+    private readonly ToolStripMenuItem menuAbout = new("About ADPCM Optimizer...");
+    private readonly ToolStripMenuItem menuHelp = new("Help/FAQ...");
+    private readonly ToolStripMenuItem menuAnalyzeExisting = new("Analyze Existing Files...");
+    private readonly ToolStripMenuItem menuExportWav = new("Export Resampled WAV...");
+    private readonly ToolStripMenuItem menuLoadSettings = new("Load Settings...");
+    private readonly ToolStripMenuItem menuSaveSettings = new("Save Settings...");
+    private readonly ToolStripMenuItem menuExit = new("Exit");
+
+    private readonly StatusStrip statusStrip = new() { SizingGrip = false, Padding = new Padding(10, 3, 10, 3) };
+    private readonly ToolStripStatusLabel lblStatus = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft, Text = "Ready." };
+    private readonly ToolStripStatusLabel lblTargetFormat = new() { ForeColor = DarkTheme.MutedText, Margin = new Padding(12, 3, 12, 2) };
+    private readonly FlatProgressBar progress = new() { Minimum = 0, Maximum = 100 };
+    private readonly ToolStripControlHost progressHost;
+
+    private readonly SectionHeader logHeader = new("Log") { Dock = DockStyle.Top, Height = 34 };
+    private readonly TextBox txtLog = DarkTheme.AsCanvas(new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, ReadOnly = true, TabStop = false, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, Font = DarkTheme.MonoFont });
     private readonly SpectrumPanel spectrumPanel = new() { Dock = DockStyle.Fill, Visible = false };
     // 40ms (25Hz) caused enough sustained FFT+GDI+ CPU/GC load to starve the audio playback
     // thread over time (heard as the track gradually slowing down and crackling during A/B
     // Compare) -- 150ms is still visually responsive for a spectrum display but cuts that
     // load by ~4x.
     private readonly System.Windows.Forms.Timer spectrumTimer = new() { Interval = 150 };
-    private readonly GroupBox logGroup = new() { Text = "Log", Dock = DockStyle.Fill, Padding = new Padding(10) };
-    private readonly Button btnOpenReport = new() { Text = "Report History", Width = 140, Height = 34 };
-    private readonly ComboBox cmbAmigaTemplate = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
-    private readonly TextBox txtAbInterval = new() { Width = 110, Text = "3000" };
-
-    private readonly MenuStrip menuStrip = new();
-    private readonly ToolStripMenuItem menuAbout = new("About ADPCM Optimizer...");
-    private readonly ToolStripMenuItem menuHelp = new("Help/FAQ...");
-    private readonly ToolStripMenuItem menuAnalyzeExisting = new("Analyze Existing Files...");
-    private readonly ToolStripMenuItem menuLoadSettings = new("Load Settings...");
-    private readonly ToolStripMenuItem menuSaveSettings = new("Save Settings...");
+    private readonly SplitContainer split = new() { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, FixedPanel = FixedPanel.Panel1, SplitterWidth = 6 };
 
     private readonly AppSettings _settings;
     private PlaybackService? _playbackService;
@@ -80,6 +92,7 @@ public sealed class MainForm : Form
     private string? _lastOutputPath;
     private CancellationTokenSource? _runCts;
     private ActiveRun _activeRun = ActiveRun.None;
+    private int _iconSize = 16;
 
     // Set when "Analyze Existing Files" paths are loaded into Input/Output, for cases that a
     // single Output path can't express: a headerless raw ADPCM stream (needs a sample rate) or
@@ -95,9 +108,14 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Text = "ADPCM Optimizer";
+        // The exe's own embedded icon (csproj ApplicationIcon) -- without this the title bar and
+        // Alt-Tab would still show WinForms' default icon.
+        Icon = AppIcon.Load() ?? Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(1040, 980);
-        AutoScroll = true;
+        MinimumSize = new Size(1080, 620);
+        _iconSize = LogicalToDeviceUnits(16);
+        progressHost = new ToolStripControlHost(progress) { AutoSize = false, Visible = false, Margin = new Padding(8, 7, 0, 6) };
+        progressHost.Size = new Size(LogicalToDeviceUnits(220), LogicalToDeviceUnits(7));
 
         _settings = SettingsStore.Load();
 
@@ -118,86 +136,60 @@ public sealed class MainForm : Form
         SelectAmigaTemplateFromSampleRate(_settings.Processing.SampleRate);
         EnsureLowpassBelowNyquist();
 
-        var root = new TableLayoutPanel
+        var root = BuildSettingsLayout();
+        BuildToolbar();
+        BuildStatusBar();
+
+        // Left pane: the settings, scrolling on their own (dark scrollbars) so a small screen
+        // never pushes the log off the window. Right pane: log / A/B spectrum on the darkest
+        // "canvas" surface. The splitter can be dragged; the settings pane keeps its width
+        // when the window is resized, so the extra space always goes to the log.
+        split.Panel1.AutoScroll = true;
+        split.Panel1.Controls.Add(root);
+        DarkTheme.UseDarkScrollbars(split.Panel1);
+
+        var logSurface = DarkTheme.AsCanvas(new Panel { Dock = DockStyle.Fill, Padding = new Padding(10, 8, 4, 8) });
+        logSurface.Controls.Add(spectrumPanel);
+        logSurface.Controls.Add(txtLog);
+        var logPane = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4, 0, 16, 14) };
+        logPane.Controls.Add(logSurface);
+        logPane.Controls.Add(logHeader);
+        split.Panel2.Controls.Add(logPane);
+
+        Controls.Add(split);
+        Controls.Add(toolbar);
+        Controls.Add(statusStrip);
+
+        int settingsWidth = root.GetPreferredSize(Size.Empty).Width + SystemInformation.VerticalScrollBarWidth + LogicalToDeviceUnits(4);
+        var workArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+        Size = new Size(
+            Math.Min(workArea.Width - 40, settingsWidth + LogicalToDeviceUnits(720)),
+            Math.Min(workArea.Height - 40, LogicalToDeviceUnits(940)));
+        Load += (_, _) =>
         {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            Padding = new Padding(14),
-            ColumnCount = 3,
+            // SplitterDistance/Panel1MinSize can only be set once the container has a real
+            // size, otherwise WinForms throws for a distance larger than the current width.
+            try
+            {
+                split.Panel1MinSize = Math.Min(settingsWidth, Math.Max(100, split.Width - 320));
+                split.SplitterDistance = Math.Min(settingsWidth, Math.Max(split.Panel1MinSize, split.Width - 320));
+                split.Panel2MinSize = 280;
+            }
+            catch (InvalidOperationException) { }
+            catch (ArgumentOutOfRangeException) { }
         };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 240));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        // AutoSize (not a fixed pixel width) so this column always grows to fit whatever it
-        // actually holds -- a single Browse button on the Input row, or Browse + Copy from
-        // Input side by side on the Output row -- at any DPI/font-scaling, same reasoning as
-        // the Browse buttons' own AutoSize fix above.
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-
-        var outputButtonsPanel = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, FlowDirection = FlowDirection.LeftToRight };
-        outputButtonsPanel.Controls.Add(btnBrowseOutput);
-        outputButtonsPanel.Controls.Add(btnCopyOutputFromInput);
-
-        int row = 0;
-        AddFileRow(root, row++, "Input file", txtInput, btnBrowseInput);
-        AddFileRow(root, row++, "Output file", txtOutput, outputButtonsPanel);
-        AddComboRow(root, row++, "Amiga period template (PAL)", cmbAmigaTemplate);
-        AddFieldPairWithRadioRow(root, row++, "Sample rate (Hz)", txtSampleRate, "Bit depth", txtBitDepth, "Channel mode", rbStereo, rbMono);
-        AddCheckWithFieldsRow(root, row++, "Normalization", chkNormEnabled, "Target LUFS", txtLufs, "True Peak ceiling (dBTP)", txtTruePeak);
-        AddFieldRow(root, row++, "", chkLufsPriority);
-        AddCheckWithFieldRow(root, row++, "Lowpass filter", chkLowpassEnabled, "Lowpass cutoff (Hz)", txtLowpass);
-        AddCheckWithFieldRow(root, row++, "DC-offset correction", chkDcEnabled, "Manual offset", txtDcOffset);
-        AddCheckWithFieldRow(root, row++, "Silence padding before song starts", chkSilencePaddingEnabled, "Seconds", txtSilencePaddingSeconds);
-        AddComboRow(root, row++, "Dither", cmbDither);
-        AddFieldPairRow(root, row++, "ADPCM block size pow2", txtBlockSize, "ADPCM lookahead", txtLookahead);
-        AddRadioRow(root, row++, "ADPCM noise shaping", rbNoiseOn, rbNoiseOff);
-        AddFieldRow(root, row++, "Optimize lookahead (e.g. 5-7,9,13)", txtOptimizeLookaheadSpec);
-        AddFieldRow(root, row++, "Optimize lowpass cutoffs Hz (e.g. 6000,6500,7900,9000)", txtOptimizeLowpassCutoffsSpec);
-        AddFieldPairRow(root, row++, "Optimize excerpt coverage (%)", txtExcerptCoverage, "Excerpt segment length (s)", txtExcerptSegment);
-        AddInfoRow(root, row++, lblExcerptInfo);
-        AddFieldRow(root, row++, "A/B switch interval (ms)", txtAbInterval);
-
-        var buttonPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-        buttonPanel.Controls.Add(btnConvert);
-        buttonPanel.Controls.Add(btnOptimize);
-        buttonPanel.Controls.Add(btnPreviewOriginal);
-        buttonPanel.Controls.Add(btnPreviewDecoded);
-        buttonPanel.Controls.Add(btnAB);
-        buttonPanel.Controls.Add(btnOpenReport);
-
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.Controls.Add(buttonPanel, 1, row++);
-        root.SetColumnSpan(buttonPanel, 2);
-
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.Controls.Add(progress, 1, row++);
-        root.SetColumnSpan(progress, 2);
-
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.Controls.Add(lblStatus, 1, row++);
-        root.SetColumnSpan(lblStatus, 2);
-
-        logGroup.Controls.Add(spectrumPanel);
-        logGroup.Controls.Add(txtLog);
-        txtLog.Dock = DockStyle.Fill;
-
-        var menuRoot = new ToolStripMenuItem("☰ Menu");
-        menuRoot.DropDownItems.Add(menuAbout);
-        menuRoot.DropDownItems.Add(menuHelp);
-        menuRoot.DropDownItems.Add(menuAnalyzeExisting);
-        menuRoot.DropDownItems.Add(menuLoadSettings);
-        menuRoot.DropDownItems.Add(menuSaveSettings);
-        menuStrip.Items.Add(menuRoot);
-        MainMenuStrip = menuStrip;
-
-        Controls.Add(logGroup);
-        Controls.Add(root);
-        Controls.Add(menuStrip);
 
         menuAbout.Click += (_, _) => ShowAbout();
         menuHelp.Click += (_, _) => ShowHelp();
         menuAnalyzeExisting.Click += async (_, _) => await AnalyzeExistingFilesAsync();
+        menuExportWav.Click += (_, _) =>
+        {
+            using var dlg = new ExportWavForm { Icon = Icon };
+            dlg.ShowDialog(this);
+        };
         menuLoadSettings.Click += (_, _) => LoadSettingsFromFile();
         menuSaveSettings.Click += (_, _) => SaveSettingsToFile();
+        menuExit.Click += (_, _) => Close();
         btnBrowseInput.Click += (_, _) => BrowseInput();
         btnBrowseOutput.Click += (_, _) => BrowseOutput();
         btnCopyOutputFromInput.Click += (_, _) => CopyOutputPathFromInput();
@@ -215,8 +207,9 @@ public sealed class MainForm : Form
         btnPreviewDecoded.Click += async (_, _) => await PreviewDecodedAsync();
         btnAB.Click += async (_, _) => await ToggleAbPreviewAsync();
         btnOpenReport.Click += (_, _) => ShowReportHistory();
-        txtSampleRate.TextChanged += (_, _) => OnSampleRateTextChanged();
-        cmbAmigaTemplate.SelectedIndexChanged += (_, _) => OnAmigaTemplateChanged();
+        txtSampleRate.TextChanged += (_, _) => { OnSampleRateTextChanged(); RefreshTargetFormat(); };
+        cmbAmigaTemplate.SelectedIndexChanged += (_, _) => { OnAmigaTemplateChanged(); RefreshTargetFormat(); };
+        rbStereo.CheckedChanged += (_, _) => RefreshTargetFormat();
         txtInput.TextChanged += (_, _) => RefreshExcerptIndicator();
         txtOutput.TextChanged += (_, _) =>
         {
@@ -230,10 +223,173 @@ public sealed class MainForm : Form
         spectrumTimer.Tick += (_, _) => UpdateSpectrumDisplay();
 
         FormClosing += (_, _) => { StopPlayback(); PersistSettings(); };
+        // The first field gets focus on startup, which would otherwise select its whole path.
+        Shown += (_, _) => txtInput.Select(txtInput.TextLength, 0);
         UpdatePlaybackButtons();
+        UpdateCommandIcons();
         RefreshExcerptIndicator();
+        RefreshTargetFormat();
 
         DarkTheme.Apply(this);
+    }
+
+    private TableLayoutPanel BuildSettingsLayout()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            Padding = new Padding(14, 0, 10, 12),
+            ColumnCount = 3,
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        // AutoSize (not a fixed pixel width) so this column always grows to fit whatever it
+        // actually holds -- a single Browse button on the Input row, or Browse + Copy from
+        // Input side by side on the Output row -- at any DPI/font-scaling, same reasoning as
+        // the Browse buttons' own AutoSize fix above.
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        foreach (var (button, image) in new (Button, Image)[]
+                 {
+                     (btnBrowseInput, Icons.FolderOpen(_iconSize)),
+                     (btnBrowseOutput, Icons.FolderOpen(_iconSize)),
+                     (btnCopyOutputFromInput, Icons.Copy(_iconSize)),
+                 })
+        {
+            button.Image = image;
+            button.TextImageRelation = TextImageRelation.ImageBeforeText;
+            button.Padding = new Padding(6, 1, 6, 1);
+        }
+
+        var outputButtonsPanel = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0) };
+        btnBrowseOutput.Margin = new Padding(0, 2, 6, 2);
+        btnCopyOutputFromInput.Margin = new Padding(0, 2, 0, 2);
+        outputButtonsPanel.Controls.Add(btnBrowseOutput);
+        outputButtonsPanel.Controls.Add(btnCopyOutputFromInput);
+
+        int row = 0;
+        AddSectionRow(root, row++, "Files");
+        AddFileRow(root, row++, "Input file", txtInput, btnBrowseInput);
+        AddFileRow(root, row++, "Output file", txtOutput, outputButtonsPanel);
+
+        AddSectionRow(root, row++, "Output format");
+        AddInlineRow(root, row++, "Amiga period template (PAL)", cmbAmigaTemplate);
+        AddInlineRow(root, row++, "Sample rate (Hz)", txtSampleRate, Caption("Bit depth"), txtBitDepth, Caption("Channels"), rbStereo, rbMono);
+        AddInlineRow(root, row++, "Dither", cmbDither);
+
+        AddSectionRow(root, row++, "Processing");
+        AddInlineRow(root, row++, "Normalization", chkNormEnabled, Caption("Target LUFS"), txtLufs, Caption("True Peak ceiling (dBTP)"), txtTruePeak);
+        AddInlineRow(root, row++, "", chkLufsPriority);
+        AddInlineRow(root, row++, "Lowpass filter", chkLowpassEnabled, Caption("Lowpass cutoff (Hz)"), txtLowpass);
+        AddInlineRow(root, row++, "DC-offset correction", chkDcEnabled, Caption("Manual offset"), txtDcOffset);
+        AddInlineRow(root, row++, "Silence padding before song starts", chkSilencePaddingEnabled, Caption("Seconds"), txtSilencePaddingSeconds);
+
+        AddSectionRow(root, row++, "ADPCM encoder");
+        AddInlineRow(root, row++, "ADPCM block size pow2", txtBlockSize, Caption("ADPCM lookahead"), txtLookahead, Hint("block = 2^n bytes (n = 8-15), lookahead 0-16"));
+        AddInlineRow(root, row++, "ADPCM noise shaping", rbNoiseOn, rbNoiseOff);
+
+        AddSectionRow(root, row++, "Optimize & Convert search");
+        AddInlineRow(root, row++, "Optimize lookahead", txtOptimizeLookaheadSpec, Hint("e.g. 5-7,9,13  (levels 0-16)"));
+        AddInlineRow(root, row++, "Optimize lowpass cutoffs (Hz)", txtOptimizeLowpassCutoffsSpec, Hint("e.g. 6000,6500,7900  (blank = Lowpass cutoff)"));
+        AddInlineRow(root, row++, "Optimize excerpt coverage (%)", txtExcerptCoverage, Caption("Excerpt segment length (s)"), txtExcerptSegment);
+        AddInfoRow(root, row++, lblExcerptInfo);
+
+        AddSectionRow(root, row++, "Preview");
+        AddInlineRow(root, row++, "A/B switch interval (ms)", txtAbInterval);
+
+        return root;
+    }
+
+    private void BuildToolbar()
+    {
+        toolbar.ImageScalingSize = new Size(_iconSize, _iconSize);
+
+        menuButton.Image = Icons.Menu(_iconSize);
+        menuAbout.Image = Icons.Info(_iconSize);
+        menuHelp.Image = Icons.Help(_iconSize);
+        menuAnalyzeExisting.Image = Icons.Analyze(_iconSize);
+        menuExportWav.Image = Icons.Export(_iconSize);
+        menuLoadSettings.Image = Icons.FolderOpen(_iconSize);
+        menuSaveSettings.Image = Icons.Save(_iconSize);
+        menuHelp.ShortcutKeyDisplayString = "F1";
+        menuButton.DropDown.ImageScalingSize = new Size(_iconSize, _iconSize);
+        menuButton.DropDownItems.AddRange(new ToolStripItem[]
+        {
+            menuAbout, menuHelp,
+            new ToolStripSeparator(),
+            menuAnalyzeExisting, menuExportWav,
+            new ToolStripSeparator(),
+            menuLoadSettings, menuSaveSettings,
+            new ToolStripSeparator(),
+            menuExit,
+        });
+        menuButton.Padding = new Padding(4, 2, 4, 2);
+
+        toolbar.Items.Add(menuButton);
+        toolbar.Items.Add(new ToolStripSeparator());
+        toolbar.Items.Add(btnConvert);
+        toolbar.Items.Add(btnOptimize);
+        toolbar.Items.Add(new ToolStripSeparator());
+        toolbar.Items.Add(btnPreviewOriginal);
+        toolbar.Items.Add(btnPreviewDecoded);
+        toolbar.Items.Add(btnAB);
+        toolbar.Items.Add(btnOpenReport);
+
+        foreach (var command in new[] { btnConvert, btnOptimize, btnPreviewOriginal, btnPreviewDecoded, btnAB, btnOpenReport })
+        {
+            command.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+            command.TextImageRelation = TextImageRelation.ImageBeforeText;
+            command.Padding = new Padding(6, 3, 6, 3);
+            command.Margin = new Padding(1, 1, 1, 1);
+        }
+
+        // F1 opens Help from anywhere in the window.
+        KeyPreview = true;
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.F1)
+            {
+                e.Handled = true;
+                ShowHelp();
+            }
+        };
+    }
+
+    private void BuildStatusBar()
+    {
+        statusStrip.Items.Add(lblStatus);
+        statusStrip.Items.Add(progressHost);
+        statusStrip.Items.Add(lblTargetFormat);
+    }
+
+    // Right-hand status bar summary of what Convert will produce, kept in sync with the fields.
+    private void RefreshTargetFormat()
+    {
+        int rate = ResolveSampleRate();
+        lblTargetFormat.Text = $"Target: {rate:N0} Hz  ·  {(rbStereo.Checked ? "Stereo" : "Mono")}  ·  IMA ADPCM";
+    }
+
+    // Swaps each command's glyph for its current state: the primary actions (Convert/Optimize)
+    // carry the accent colour; whichever command is currently running or playing shows a Stop
+    // glyph plus the toolbar's "checked" highlight, next to its Cancel/Stop label.
+    private void UpdateCommandIcons()
+    {
+        var mode = _playbackService?.Mode ?? PlaybackMode.None;
+        SetCommandState(btnConvert, _activeRun == ActiveRun.Convert ? Icons.Stop(_iconSize) : Icons.Convert(_iconSize, DarkTheme.Accent), _activeRun == ActiveRun.Convert);
+        SetCommandState(btnOptimize, _activeRun == ActiveRun.Optimize ? Icons.Stop(_iconSize) : Icons.Optimize(_iconSize, DarkTheme.Accent), _activeRun == ActiveRun.Optimize);
+        SetCommandState(btnPreviewOriginal, mode == PlaybackMode.Original ? Icons.Stop(_iconSize) : Icons.Play(_iconSize), mode == PlaybackMode.Original);
+        SetCommandState(btnPreviewDecoded, mode == PlaybackMode.Decoded ? Icons.Stop(_iconSize) : Icons.Play(_iconSize), mode == PlaybackMode.Decoded);
+        SetCommandState(btnAB, mode == PlaybackMode.AbCompare ? Icons.Stop(_iconSize) : Icons.Compare(_iconSize), mode == PlaybackMode.AbCompare);
+        SetCommandState(btnOpenReport, Icons.History(_iconSize), false);
+    }
+
+    private static void SetCommandState(ToolStripButton button, Image image, bool active)
+    {
+        var old = button.Image;
+        button.Image = image;
+        old?.Dispose();
+        button.Checked = active;
     }
 
     private void RefreshExcerptIndicator()
@@ -295,179 +451,6 @@ public sealed class MainForm : Form
         txtOptimizeLowpassCutoffsSpec.Text = ResolveLowpassCutoffsSpecForDisplay(settings);
         txtExcerptCoverage.Text = settings.Adpcm.ExcerptCoveragePercent.ToString(CultureInfo.InvariantCulture);
         txtExcerptSegment.Text = settings.Adpcm.ExcerptSegmentSeconds.ToString(CultureInfo.InvariantCulture);
-    }
-
-    private static void AddFileRow(TableLayoutPanel root, int row, string label, Control value, Control button)
-        => AddRow(root, row, label, value, button);
-
-    // For short-value fields (a handful of digits) -- keeps the control at its own declared
-    // width instead of stretching it across the whole value column like a file-path field.
-    private static void AddFieldRow(TableLayoutPanel root, int row, string label, Control value)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        root.Controls.Add(lbl, 0, row);
-        value.Anchor = AnchorStyles.Left;
-        value.Margin = new Padding(3, 3, 3, 3);
-        root.Controls.Add(value, 1, row);
-    }
-
-    // Packs two short-value fields (e.g. numeric settings that only ever hold a handful of
-    // characters) onto a single row instead of each claiming a full-width row on its own.
-    // label1 sits in column 0 like every other row's label, so field1 lines up with the
-    // value column (same X position as Lowpass cutoff, A/B interval, file paths, etc.).
-    private static void AddFieldPairRow(TableLayoutPanel root, int row, string label1, Control field1, string label2, Control field2)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        var lbl1 = new Label { Text = label1, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        root.Controls.Add(lbl1, 0, row);
-
-        var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-
-        field1.Anchor = AnchorStyles.Left;
-        field1.Margin = new Padding(0, 3, 24, 3);
-
-        var lbl2 = new Label { Text = label2, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 6, 3) };
-        field2.Anchor = AnchorStyles.Left;
-        field2.Margin = new Padding(0, 3, 3, 3);
-
-        panel.Controls.Add(field1);
-        panel.Controls.Add(lbl2);
-        panel.Controls.Add(field2);
-
-        root.Controls.Add(panel, 1, row);
-        root.SetColumnSpan(panel, 2);
-    }
-
-    // Same idea as AddFieldPairRow, with a trailing radio-button group appended for a third
-    // related setting on the same line (e.g. Sample rate / Bit depth / Channel mode).
-    private static void AddFieldPairWithRadioRow(TableLayoutPanel root, int row, string label1, Control field1, string label2, Control field2, string radioLabel, RadioButton radio1, RadioButton radio2)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        var lbl1 = new Label { Text = label1, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        root.Controls.Add(lbl1, 0, row);
-
-        var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-
-        field1.Anchor = AnchorStyles.Left;
-        field1.Margin = new Padding(0, 3, 24, 3);
-
-        var lbl2 = new Label { Text = label2, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 6, 3) };
-        field2.Anchor = AnchorStyles.Left;
-        field2.Margin = new Padding(0, 3, 24, 3);
-
-        var lbl3 = new Label { Text = radioLabel, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 6, 3) };
-        radio1.Margin = new Padding(0, 3, 12, 3);
-        radio2.Margin = new Padding(0, 3, 3, 3);
-
-        panel.Controls.Add(field1);
-        panel.Controls.Add(lbl2);
-        panel.Controls.Add(field2);
-        panel.Controls.Add(lbl3);
-        panel.Controls.Add(radio1);
-        panel.Controls.Add(radio2);
-
-        root.Controls.Add(panel, 1, row);
-        root.SetColumnSpan(panel, 2);
-    }
-
-    // Full-width, no-label informational text row (e.g. a computed hint that updates live).
-    private static void AddInfoRow(TableLayoutPanel root, int row, Label info)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        info.Margin = new Padding(3, 0, 3, 8);
-        root.Controls.Add(info, 0, row);
-        root.SetColumnSpan(info, 3);
-    }
-
-    private static void AddComboRow(TableLayoutPanel root, int row, string label, ComboBox combo)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        root.Controls.Add(lbl, 0, row);
-        combo.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        root.Controls.Add(combo, 1, row);
-        root.SetColumnSpan(combo, 2);
-    }
-
-    private static void AddRadioRow(TableLayoutPanel root, int row, string label, RadioButton first, RadioButton second)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-        panel.Controls.Add(first);
-        panel.Controls.Add(second);
-        root.Controls.Add(lbl, 0, row);
-        root.Controls.Add(panel, 1, row);
-        root.SetColumnSpan(panel, 2);
-    }
-
-    // A single "Enable" checkbox with one dependent field on the same row, e.g. "Lowpass
-    // filter | [x] Enable   Lowpass cutoff (Hz) [____]" -- the checkbox directly controls
-    // whether the field alongside it has any effect, so they read as one unit instead of
-    // being split across two rows.
-    private static void AddCheckWithFieldRow(TableLayoutPanel root, int row, string label, CheckBox check, string fieldLabel, Control field)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        root.Controls.Add(lbl, 0, row);
-
-        var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-        check.Margin = new Padding(0, 3, 24, 3);
-        panel.Controls.Add(check);
-
-        var fieldLbl = new Label { Text = fieldLabel, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 6, 3) };
-        field.Anchor = AnchorStyles.Left;
-        field.Margin = new Padding(0, 3, 3, 3);
-        panel.Controls.Add(fieldLbl);
-        panel.Controls.Add(field);
-
-        root.Controls.Add(panel, 1, row);
-        root.SetColumnSpan(panel, 2);
-    }
-
-    // Same idea as AddCheckWithFieldRow but for two dependent fields, e.g.
-    // "Normalization | [x] Enable   Target LUFS [___]   True Peak ceiling (dBTP) [___]".
-    private static void AddCheckWithFieldsRow(TableLayoutPanel root, int row, string label, CheckBox check, string field1Label, Control field1, string field2Label, Control field2)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        root.Controls.Add(lbl, 0, row);
-
-        var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-        check.Margin = new Padding(0, 3, 24, 3);
-        panel.Controls.Add(check);
-
-        var lbl1 = new Label { Text = field1Label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 6, 3) };
-        field1.Anchor = AnchorStyles.Left;
-        field1.Margin = new Padding(0, 3, 24, 3);
-        panel.Controls.Add(lbl1);
-        panel.Controls.Add(field1);
-
-        var lbl2 = new Label { Text = field2Label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 6, 3) };
-        field2.Anchor = AnchorStyles.Left;
-        field2.Margin = new Padding(0, 3, 3, 3);
-        panel.Controls.Add(lbl2);
-        panel.Controls.Add(field2);
-
-        root.Controls.Add(panel, 1, row);
-        root.SetColumnSpan(panel, 2);
-    }
-
-    private static void AddRow(TableLayoutPanel root, int row, string label, Control? value, Control? button)
-    {
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var lbl = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) };
-        root.Controls.Add(lbl, 0, row);
-        value.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        root.Controls.Add(value, 1, row);
-        if (button != null)
-        {
-            button.Anchor = AnchorStyles.Left;
-            root.Controls.Add(button, 2, row);
-        }
     }
 
     private void BrowseInput()
@@ -954,8 +937,7 @@ public sealed class MainForm : Form
         int clamped = Math.Clamp(value, 0, 100);
         if (clamped > progress.Maximum)
             clamped = progress.Maximum;
-        progress.Visible = true;
-        progress.Style = ProgressBarStyle.Continuous;
+        progressHost.Visible = true;
         progress.Value = clamped;
     }
 
@@ -990,16 +972,18 @@ public sealed class MainForm : Form
         btnPreviewDecoded.Text = mode == PlaybackMode.Decoded ? "Stop Playback" : "Preview Decoded";
         btnAB.Text = abCompare ? "Stop A/B Compare" : "A/B Compare";
 
+        UpdateCommandIcons();
+
         if (abCompare)
         {
-            logGroup.Text = "A/B Spectrum (A = original, B = decoded, third line = difference)";
+            logHeader.Text = "A/B SPECTRUM";
             txtLog.Visible = false;
             spectrumPanel.Visible = true;
             spectrumTimer.Start();
         }
         else
         {
-            logGroup.Text = "Log";
+            logHeader.Text = "LOG";
             spectrumTimer.Stop();
             spectrumPanel.Visible = false;
             spectrumPanel.ClearSpectrum();
@@ -1105,15 +1089,15 @@ public sealed class MainForm : Form
 
         btnConvert.Text = convertActive ? "Cancel" : "Convert";
         btnConvert.Enabled = !busy || convertActive;
-        btnOptimize.Text = optimizeActive ? "Cancel" : "Optimize & Convert";
+        btnOptimize.Text = optimizeActive ? "Cancel" : "Optimize && Convert";
         btnOptimize.Enabled = !busy || optimizeActive;
 
         btnPreviewOriginal.Enabled = !busy;
         btnPreviewDecoded.Enabled = !busy;
         btnOpenReport.Enabled = !busy;
         btnAB.Enabled = !busy;
-        progress.Visible = busy;
-        progress.Style = ProgressBarStyle.Continuous;
+        UpdateCommandIcons();
+        progressHost.Visible = busy;
         if (!busy)
             progress.Value = 0;
         if (status != null)

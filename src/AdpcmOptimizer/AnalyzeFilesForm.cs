@@ -17,32 +17,32 @@ public sealed class AnalyzeFilesForm : Form
     public string? AdpcmPathRight { get; private set; }
     public int? RawSampleRateHz { get; private set; }
 
-    private readonly TextBox txtOriginal = new() { Width = 420 };
-    private readonly TextBox txtAdpcm = new() { Width = 420 };
-    private readonly TextBox txtAdpcmRight = new() { Width = 420, Enabled = false };
-    private readonly ComboBox cmbRawTemplate = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
-    private readonly TextBox txtRawSampleRate = new() { Width = 90 };
-    private readonly Button btnBrowseOriginal = new() { Text = "Browse...", Width = 90 };
-    private readonly Button btnBrowseAdpcm = new() { Text = "Browse...", Width = 90 };
-    private readonly Button btnBrowseAdpcmRight = new() { Text = "Browse...", Width = 90, Enabled = false };
-    private readonly CheckBox chkTwoMono = new() { Text = "ADPCM is two mono files (Left + Right combine to stereo)", AutoSize = true };
+    private readonly TextBox txtOriginal = new DarkTextBox { Width = 420 };
+    private readonly TextBox txtAdpcm = new DarkTextBox { Width = 420 };
+    private readonly TextBox txtAdpcmRight = new DarkTextBox { Width = 420, Enabled = false };
+    private readonly ComboBox cmbRawTemplate = new DarkComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
+    private readonly TextBox txtRawSampleRate = new DarkTextBox { Width = 90 };
+    private readonly Button btnBrowseOriginal = new() { Text = "Browse...", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(100, 0), TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new Padding(6, 1, 6, 1) };
+    private readonly Button btnBrowseAdpcm = new() { Text = "Browse...", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(100, 0), TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new Padding(6, 1, 6, 1) };
+    private readonly Button btnBrowseAdpcmRight = new() { Text = "Browse...", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(100, 0), TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new Padding(6, 1, 6, 1), Enabled = false };
+    private readonly CheckBox chkTwoMono = new DarkCheckBox { Text = "ADPCM is two mono files (Left + Right combine to stereo)", AutoSize = true };
     private readonly Label lblAdpcm = new() { Text = "Existing ADPCM file:", AutoSize = true };
     private readonly Label lblAdpcmRight = new() { Text = "  ...Right (mono):", AutoSize = true, Enabled = false };
     private readonly Label lblRawSampleRate = new() { Text = "Sample rate for raw ADPCM:", AutoSize = true };
     private bool _syncingRawTemplate;
-    private readonly Label lblHint = new()
+    private readonly Label lblHint = DarkTheme.AsMuted(new Label
     {
         AutoSize = true,
-        MaximumSize = new Size(520, 0),
+        MaximumSize = new Size(640, 0),
         Text = "Measures LUFS/True Peak on both files directly and estimates SNR/PSNR against the raw " +
                "original (channel/rate-matched). The exact lowpass cutoff and normalization originally " +
                "used aren't recoverable from an ADPCM file, so the result is saved as an \"analyzed\" " +
                "entry, distinguishable from a live conversion. The sample rate field only matters for " +
                "headerless raw ADPCM streams with no WAV container (e.g. from the Kalms adpcm-68k " +
                "encoder) -- leave it blank for standard ADPCM WAV files, which carry their own rate.",
-    };
-    private readonly Button btnOk = new() { Text = "Analyze", Width = 100, Height = 32 };
-    private readonly Button btnCancel = new() { Text = "Cancel", Width = 100, Height = 32 };
+    });
+    private readonly Button btnOk = DarkTheme.AsPrimary(new Button { Text = "Analyze", Width = 110, Height = 34 });
+    private readonly Button btnCancel = new() { Text = "Cancel", Width = 100, Height = 34 };
 
     public AnalyzeFilesForm()
     {
@@ -52,7 +52,7 @@ public sealed class AnalyzeFilesForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         Padding = new Padding(12);
-        MinimumSize = new Size(620, 380);
+        MinimumSize = new Size(720, 420);
         Size = MinimumSize;
 
         var root = new TableLayoutPanel { ColumnCount = 3, Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
@@ -130,6 +130,15 @@ public sealed class AnalyzeFilesForm : Form
         btnOk.Click += (_, _) => TryAccept();
 
         LoadSavedFields();
+
+        int iconSize = LogicalToDeviceUnits(16);
+        btnBrowseOriginal.Image = Icons.FolderOpen(iconSize);
+        btnBrowseAdpcm.Image = Icons.FolderOpen(iconSize);
+        btnBrowseAdpcmRight.Image = Icons.FolderOpen(iconSize);
+        btnOk.Image = Icons.Analyze(iconSize, Color.White);
+        btnOk.TextImageRelation = TextImageRelation.ImageBeforeText;
+        AcceptButton = btnOk;
+        CancelButton = btnCancel;
 
         DarkTheme.Apply(this);
     }

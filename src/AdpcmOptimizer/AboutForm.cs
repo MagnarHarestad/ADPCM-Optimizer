@@ -15,11 +15,27 @@ public sealed class AboutForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
-        ClientSize = new Size(520, 560);
-        Padding = new Padding(20);
+        ClientSize = new Size(580, 640);
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         string versionText = version is null ? "1.0" : $"{version.Major}.{version.Minor}";
+
+        // Title block (as in MagSpriteEd's About): app icon, name, version, and the credit in gold.
+        var appIcon = new PictureBox
+        {
+            Image = AppIcon.Load(LogicalToDeviceUnits(48))?.ToBitmap(),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Size = new Size(LogicalToDeviceUnits(48), LogicalToDeviceUnits(48)),
+            Margin = new Padding(0, 2, 14, 0),
+        };
+        var titleStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+        titleStack.Controls.Add(new Label { AutoSize = true, Text = "ADPCM Optimizer", Font = new Font("Segoe UI", 14f, FontStyle.Bold), Margin = new Padding(0) });
+        titleStack.Controls.Add(DarkTheme.AsMuted(new Label { AutoSize = true, Text = $"Version {versionText}", Margin = new Padding(1, 2, 0, 0) }));
+        var credit = new Label { AutoSize = true, Text = "(c) 2026 Developed by Magnar Harestad", Margin = new Padding(1, 6, 0, 0) };
+        titleStack.Controls.Add(credit);
+        var header = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false, Padding = new Padding(20, 18, 20, 14) };
+        header.Controls.Add(appIcon);
+        header.Controls.Add(titleStack);
 
         var text = new TextBox
         {
@@ -29,44 +45,32 @@ public sealed class AboutForm : Form
             BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
             Dock = DockStyle.Fill,
-            Font = new Font(FontFamily.GenericSansSerif, 9.5f),
-            Text = BuildAboutText(versionText),
+            Font = new Font("Segoe UI", 9.5f),
+            Text = BuildAboutText(),
         };
-
-        var btnOk = new Button
-        {
-            Text = "OK",
-            Width = 100,
-            Height = 32,
-            Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
-            DialogResult = DialogResult.OK,
-        };
-        btnOk.Left = ClientSize.Width - btnOk.Width - Padding.Right;
-        btnOk.Top = ClientSize.Height - btnOk.Height - Padding.Bottom;
-
-        var textHost = new Panel { Dock = DockStyle.Fill };
+        var textHost = DarkTheme.AsCanvas(new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 12, 4, 12) });
         textHost.Controls.Add(text);
+        var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 0, 20, 0) };
+        body.Controls.Add(textHost);
 
-        Controls.Add(textHost);
-        Controls.Add(btnOk);
-        textHost.Height = ClientSize.Height - btnOk.Height - 12;
+        var btnOk = DarkTheme.AsPrimary(new Button { Text = "OK", Width = 100, Height = 32, DialogResult = DialogResult.OK });
+        var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(20, 12, 17, 14) };
+        footer.Controls.Add(btnOk);
+
+        Controls.Add(body);
+        Controls.Add(header);
+        Controls.Add(footer);
 
         AcceptButton = btnOk;
         CancelButton = btnOk;
         ActiveControl = btnOk;
 
         DarkTheme.Apply(this);
-        text.BackColor = DarkTheme.FormBackground;
-        text.ForeColor = DarkTheme.Text;
+        text.BackColor = DarkTheme.CanvasBackground;
+        credit.ForeColor = DarkTheme.Highlight;
     }
 
-    private static string BuildAboutText(string version) =>
-        "ADPCM Optimizer" + Environment.NewLine +
-        Environment.NewLine +
-        $"Version: {version}" + Environment.NewLine +
-        Environment.NewLine +
-        "(c) 2026 Developed by Magnar Harestad" + Environment.NewLine +
-        Environment.NewLine +
+    private static string BuildAboutText() =>
         "ADPCM Optimizer is a Windows application for preparing, optimizing and converting audio for the Amiga IMA ADPCM format." + Environment.NewLine +
         Environment.NewLine +
         "The application provides an integrated workflow for high-quality sample preparation, including:" + Environment.NewLine +
@@ -85,7 +89,8 @@ public sealed class AboutForm : Form
         "• Analyze Existing Files: catalog ADPCM files made outside the app (or before its later fixes) into Report History, including headerless raw ADPCM streams and stereo material split into two mono files" + Environment.NewLine +
         "• Report history (JSON-based) with Score/SNR comparison charts, viewable, reloadable and deletable in-app" + Environment.NewLine +
         "• Save/Load Settings: export the entire current form configuration to a JSON file and reload it later, independent of the app's own remembered settings" + Environment.NewLine +
-        "• Dark mode interface" + Environment.NewLine +
+        "• Export Resampled WAV: convert any WAV to a new sample rate as 16-bit PCM WAV through the same resampling, lowpass, DC-offset, LUFS/True Peak, silence padding and dither chain, each stage switchable" + Environment.NewLine +
+        "• Modern dark interface (in the style of MagSpriteEd): command toolbar with a menu button, sectioned settings pane beside a live log/spectrum pane, status bar with progress, dark title bars, and custom-drawn controls and icons that stay sharp at any display scaling" + Environment.NewLine +
         Environment.NewLine +
         "Audio encoding uses an embedded implementation of the open-source adpcm-xq algorithm by David Bryant (BSD-3-Clause license) - no external encoder executable required. Audio preview and A/B comparison playback uses the open-source NAudio library (MIT license). The generated files are intended to be compatible with Hedgehog's Amiga ADPCM replay routine, itself further developed from earlier routines by Mikael Kalms and BriteLite/Dekadence. Output compatibility with Hedgehog's routine was verified directly against its assembly source and real converted files. Analyze Existing Files' raw ADPCM decoder was separately verified against Mikael Kalms' adpcm-68k reference source (both the C++ codec and the 68000 assembly decoder), used for cataloging pre-existing files made with that encoder." + Environment.NewLine +
         Environment.NewLine +

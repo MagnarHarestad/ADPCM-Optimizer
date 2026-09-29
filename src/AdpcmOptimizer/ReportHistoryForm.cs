@@ -33,17 +33,17 @@ public sealed class ReportHistoryForm : Form
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
     };
 
-    private readonly ScoreChartPanel chart = new() { Dock = DockStyle.Fill };
-    private readonly CheckBox chkSameFileOnly = new() { Text = "Chart: only entries for the selected row's input file", AutoSize = true, Checked = true, Margin = new Padding(6) };
-    private readonly Button btnLoad = new() { Text = "Load Settings into Form", Width = 220, Height = 32, Enabled = false };
+    private readonly ScoreChartPanel chart = DarkTheme.AsCanvas(new ScoreChartPanel { Dock = DockStyle.Fill });
+    private readonly CheckBox chkSameFileOnly = new DarkCheckBox { Text = "Chart: only entries for the selected row's input file", AutoSize = true, Checked = true, Margin = new Padding(6) };
+    private readonly Button btnLoad = DarkTheme.AsPrimary(new Button { Text = "Load Settings into Form", Width = 220, Height = 32, Enabled = false });
     private readonly Button btnDelete = new() { Text = "Delete", Width = 100, Height = 32, Enabled = false };
     private readonly Button btnClose = new() { Text = "Close", Width = 100, Height = 32 };
-    private readonly Label lblHint = new()
+    private readonly Label lblHint = DarkTheme.AsMuted(new Label
     {
         AutoSize = true,
         Margin = new Padding(6),
         Text = "Double-click a row, or select it and click \"Load Settings into Form\", to refill the main form with that run's settings.",
-    };
+    });
 
     public ReportHistoryForm(IReadOnlyList<OptimizationReportRecord> history)
     {

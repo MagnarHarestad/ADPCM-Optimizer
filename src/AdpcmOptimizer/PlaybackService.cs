@@ -75,7 +75,7 @@ public sealed class PlaybackService : IDisposable
         // the caller sets actually gets a chance to paint) instead of freezing until done.
         var provider = await Task.Run(() =>
         {
-            var original = WavFile.Load(originalWavPath);
+            var original = LoadOriginalOrAdpcm(originalWavPath);
             // The encoded file already has its silence padding baked in (added at final-encode
             // time), so without this, AbSampleProvider.Build's Math.Min-length trim would play
             // 2s of real "Original" audio against 2s of "Decoded" silence at the start --
@@ -126,6 +126,24 @@ public sealed class PlaybackService : IDisposable
         windowB = Array.Empty<float>();
         sampleRate = 0;
         return false;
+    }
+
+    /// <summary>
+    /// Loads the "Original" side for A/B Compare. Usually a plain PCM/float source WAV, but the
+    /// Input field can also point at an already-encoded ADPCM WAV (e.g. comparing two ADPCM
+    /// output files against each other) -- WavFile.Load rejects that WAVE_FORMAT_IMA_ADPCM (17)
+    /// tag with NotSupportedException, so fall back to the ADPCM decoder in that case.
+    /// </summary>
+    private static AudioBuffer LoadOriginalOrAdpcm(string path)
+    {
+        try
+        {
+            return WavFile.Load(path);
+        }
+        catch (NotSupportedException)
+        {
+            return AdpcmXqCodec.DecodeFile(path);
+        }
     }
 
     private static void DecodeToWav(string encodedWavPath, string decodedWavPath, string? encodedRightPath = null, int? rawSampleRateHz = null)

@@ -341,6 +341,58 @@ public sealed class OptimizerEngine
     }
 
     /// <summary>
+    /// Runs the same preprocessing chain as Convert (channel mix, resample, DC offset, lowpass,
+    /// LUFS/true-peak normalization, silence padding, dither) but writes a plain 16-bit PCM WAV
+    /// instead of ADPCM-encoding it. Not saved to Report History -- there's no ADPCM quality to score.
+    /// </summary>
+    public async Task ExportWavAsync(string inputPath, string outputPath, ProcessingOptions settings, CancellationToken cancellationToken = default)
+    {
+        var overallClock = Stopwatch.StartNew();
+        Log?.Invoke($"Started: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        Log?.Invoke("Loading and preparing source audio...");
+        ProgressChanged?.Invoke(0);
+
+        NormalizationResult normalization = default;
+        double sourceLufs = 0.0, sourceTp = 0.0;
+        await Task.Run(() =>
+        {
+            var source = WavFile.Load(inputPath, cancellationToken);
+            Log?.Invoke($"Source: {source.SampleRate} Hz, {source.ChannelCount} ch, {source.SampleCount / (double)source.SampleRate:F1}s");
+            sourceLufs = LoudnessMeter.MeasureIntegratedLufs(source, cancellationToken);
+            sourceTp = TruePeakMeter.MeasureDbtp(source, cancellationToken: cancellationToken);
+            Log?.Invoke($"Original file: {sourceLufs:F2} LUFS, {sourceTp:F2} dBTP");
+            ProgressChanged?.Invoke(15);
+
+            var prepared = AudioPreprocessor.Prepare(source, settings, out normalization, cancellationToken);
+            Log?.Invoke($"Prepared audio: {prepared.SampleRate} Hz, {prepared.ChannelCount} ch, {normalization.AchievedLufs:F2} LUFS, {normalization.AchievedTruePeakDbtp:F2} dBTP");
+            ProgressChanged?.Invoke(80);
+
+            if (settings.SilencePaddingEnabled && settings.SilencePaddingSeconds > 0.0)
+            {
+                prepared = prepared.PrependSilence(settings.SilencePaddingSeconds);
+                Log?.Invoke($"Prepended {settings.SilencePaddingSeconds:0.###}s of silence before the song starts.");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            prepared.ToPcm16(settings.DitherMode).Save(outputPath);
+            ProgressChanged?.Invoke(90);
+        }, cancellationToken).ConfigureAwait(false);
+        LogNormalizationResult(normalization, sourceLufs, sourceTp);
+
+        // Measure what was actually written (after 16-bit quantization + dither), not just the
+        // float buffer that went in.
+        var written = await Task.Run(() => WavFile.Load(outputPath, cancellationToken), cancellationToken).ConfigureAwait(false);
+        double finalLufs = LoudnessMeter.MeasureIntegratedLufs(written, cancellationToken);
+        double finalTp = TruePeakMeter.MeasureDbtp(written, cancellationToken: cancellationToken);
+        Log?.Invoke($"Exported WAV (16-bit PCM, dither: {settings.DitherMode}): {finalLufs:F2} LUFS, {finalTp:F2} dBTP");
+        Log?.Invoke($"Wrote {outputPath}");
+
+        overallClock.Stop();
+        Log?.Invoke($"Finished: {DateTime.Now:yyyy-MM-dd HH:mm:ss} (elapsed {FormatDuration(overallClock.Elapsed.TotalSeconds)})");
+        ProgressChanged?.Invoke(100);
+    }
+
+    /// <summary>
     /// Catalogs a pre-existing ADPCM file (made outside the app, or before some of its fixes)
     /// alongside its original source WAV, into the same Report History as live conversions.
     /// No processing or encoding is performed -- only measurement. <paramref name="adpcmPathRight"/>

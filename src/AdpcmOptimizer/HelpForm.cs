@@ -17,7 +17,6 @@ public sealed class HelpForm : Form
         ShowInTaskbar = false;
         ClientSize = new Size(760, 700);
         MinimumSize = new Size(560, 400);
-        Padding = new Padding(20);
 
         var text = new TextBox
         {
@@ -27,36 +26,27 @@ public sealed class HelpForm : Form
             BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
             Dock = DockStyle.Fill,
-            Font = new Font(FontFamily.GenericSansSerif, 9.5f),
+            Font = new Font("Segoe UI", 9.5f),
             Text = BuildHelpText(),
         };
-
-        var btnOk = new Button
-        {
-            Text = "OK",
-            Width = 100,
-            Height = 32,
-            Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
-            DialogResult = DialogResult.OK,
-        };
-        btnOk.Left = ClientSize.Width - btnOk.Width - Padding.Right;
-        btnOk.Top = ClientSize.Height - btnOk.Height - Padding.Bottom;
-        btnOk.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-
-        var textHost = new Panel { Dock = DockStyle.Fill };
+        var textHost = DarkTheme.AsCanvas(new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 12, 4, 12) });
         textHost.Controls.Add(text);
+        var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 18, 20, 0) };
+        body.Controls.Add(textHost);
 
-        Controls.Add(textHost);
-        Controls.Add(btnOk);
-        textHost.Height = ClientSize.Height - btnOk.Height - 12;
+        var btnOk = DarkTheme.AsPrimary(new Button { Text = "OK", Width = 100, Height = 32, DialogResult = DialogResult.OK });
+        var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(20, 12, 17, 14) };
+        footer.Controls.Add(btnOk);
+
+        Controls.Add(body);
+        Controls.Add(footer);
 
         AcceptButton = btnOk;
         CancelButton = btnOk;
         ActiveControl = btnOk;
 
         DarkTheme.Apply(this);
-        text.BackColor = DarkTheme.FormBackground;
-        text.ForeColor = DarkTheme.Text;
+        text.BackColor = DarkTheme.CanvasBackground;
     }
 
     private static string BuildHelpText()
@@ -410,11 +400,33 @@ public sealed class HelpForm : Form
           "repurposed, only added to. This is verified directly against this app's own real saved " +
           "history (not just freshly-created test files) before any schema change ships.");
 
+        H("EXPORT RESAMPLED WAV");
+        Q("What does Menu > Export Resampled WAV do?");
+        P("Opens a separate window that converts any PCM/float WAV (e.g. 44100Hz) to a plain 16-bit " +
+          "PCM WAV at a different sample rate (e.g. 22050Hz) -- no ADPCM involved. It runs the exact " +
+          "same processing chain as Convert: channel mix (Stereo/Mono), the Kaiser-windowed sinc " +
+          "resampler, DC-offset correction, optional lowpass, LUFS normalization with an oversampled " +
+          "True Peak ceiling, optional silence padding, and dithering down to 16-bit. Each stage has " +
+          "its own Enable checkbox, and the window has its own log (Original / Prepared / Exported " +
+          "LUFS and dBTP) and progress bar, so the main window stays free while it runs.");
+        Q("Does it change my main window's settings?");
+        P("No. The export window remembers its own last-used paths and options separately " +
+          "(export_wav.json in the app's AppData folder), so a general-purpose export -- which " +
+          "typically wants different defaults, e.g. -14 LUFS / -1 dBTP and no extra lowpass -- " +
+          "never overwrites your Amiga/ADPCM configuration, and vice versa.");
+        Q("Why is the lowpass filter off by default there, and why is True Peak still enforced with Normalization off?");
+        P("The resampler already removes everything above the new Nyquist frequency, so an extra " +
+          "lowpass is only needed as a deliberate tone/bandwidth choice (the aggressive cutoffs used " +
+          "for ADPCM exist to help the ADPCM encoder, which a plain WAV doesn't need). The True Peak " +
+          "ceiling is always applied because resampling and filtering can raise inter-sample peaks; " +
+          "enforcing it even without normalization guarantees the 16-bit export never clips. " +
+          "\"Prioritize LUFS\" only takes effect while Normalization is enabled.");
+
         H("SAVE & LOAD SETTINGS");
         Q("How is this different from the app just remembering my settings automatically?");
         P("The app already remembers your last-used settings between sessions on its own (via " +
           "\"Report History\"'s \"Load Settings into Form\", or simply reopening the app). Save/Load " +
-          "Settings (☰ Menu) is a separate, explicit export/import to a JSON file of your choosing " +
+          "Settings (the ☰ menu button, top-left) is a separate, explicit export/import to a JSON file of your choosing " +
           "-- useful for keeping named presets for different projects or target hardware, sharing a " +
           "known-good configuration, or backing one up outside the app's own AppData folder. Saving " +
           "writes the Input/Output paths and the full Processing/Adpcm configuration (sample rate, " +
@@ -502,6 +514,24 @@ public sealed class HelpForm : Form
           "always just stops it, regardless of what's currently typed in the fields.");
 
         H("USER INTERFACE CONVENTIONS");
+        Q("How is the main window laid out?");
+        P("Top: the command toolbar -- the ☰ menu button (About, Help, Analyze Existing Files, Export " +
+          "Resampled WAV, Load/Save Settings, Exit), then Convert and Optimize & Convert (blue icons = " +
+          "the main actions), the three preview commands, and Report History on the right. Hover any " +
+          "command for a tooltip. Left pane: every setting, grouped into Files / Output format / " +
+          "Processing / ADPCM encoder / Optimize & Convert search / Preview; it scrolls on its own if " +
+          "the window is short. Right pane: the log, which switches to the live A/B spectrum during " +
+          "A/B Compare. Drag the gap between the two panes to resize them. Bottom: the status bar, " +
+          "with the current status, a progress bar while a job runs, and a summary of the target " +
+          "format Convert will produce. F1 opens this Help from anywhere in the window.");
+        Q("Why does the look resemble MagSpriteEd?");
+        P("The interface follows the same design language as MagSpriteEd (the same author's C64 " +
+          "sprite editor): a layered near-black palette with one blue accent, Segoe UI, a dark " +
+          "title bar, an icon toolbar with a menu button, flat section headers instead of boxed " +
+          "groups, and custom-drawn inputs (text boxes, combo boxes, check boxes, radio buttons, " +
+          "progress bar) whose borders light up on hover and turn blue while focused. All icons are " +
+          "drawn in code rather than loaded from image files, so they stay sharp at any display " +
+          "scaling.");
         Q("What does the \"Copy from Input\" button next to the Output field do?");
         P("Fills the Output field from the current Input path: if the Input path ends in \".wav\" (case- " +
           "insensitive), it replaces that with \"-adpcm.wav\"; otherwise it appends \"-adpcm.wav\" to the " +

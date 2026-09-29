@@ -58,6 +58,61 @@ public static class SettingsStore
 }
 
 /// <summary>
+/// Remembers the last paths/options used in the "Export Resampled WAV" window. Kept separate
+/// from the main form's settings so a generic WAV export (e.g. 44100 -> 22050Hz) doesn't
+/// overwrite the main window's Amiga/ADPCM configuration, and vice versa.
+/// </summary>
+public sealed class ExportWavSettings
+{
+    public string? InputPath { get; set; }
+    public string? OutputPath { get; set; }
+    public ProcessingOptions? Processing { get; set; }
+}
+
+public static class ExportWavSettingsStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = AppJson.Default;
+
+    public static string SettingsPath
+    {
+        get
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AdpcmOptimizer");
+            Directory.CreateDirectory(dir);
+            return Path.Combine(dir, "export_wav.json");
+        }
+    }
+
+    public static ExportWavSettings Load()
+    {
+        try
+        {
+            if (!File.Exists(SettingsPath))
+                return new ExportWavSettings();
+
+            string json = File.ReadAllText(SettingsPath);
+            return JsonSerializer.Deserialize<ExportWavSettings>(json, JsonOptions) ?? new ExportWavSettings();
+        }
+        catch
+        {
+            return new ExportWavSettings();
+        }
+    }
+
+    public static void Save(ExportWavSettings settings)
+    {
+        try
+        {
+            string json = JsonSerializer.Serialize(settings, JsonOptions);
+            File.WriteAllText(SettingsPath, json);
+        }
+        catch
+        {
+        }
+    }
+}
+
+/// <summary>
 /// Remembers the last file paths/options used in the "Analyze Existing Files" dialog, so
 /// re-cataloging more files from the same folder doesn't require re-browsing every field.
 /// </summary>
