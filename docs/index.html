@@ -10,7 +10,7 @@
 </head>
 <body>
 <header><div class="wrap"><img src="favicon.png" alt=""><a class="brand" href="./">ADPCM Optimizer</a>
-  <nav><a href="#highlights">Highlights</a><a href="#features">Features</a><a href="#start">Get started</a><a href="#releases">Releases</a><a href="#license">Credits</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer">Source</a></nav></div></header>
+  <nav><a href="#highlights">Highlights</a><a href="#features">Features</a><a href="#start">Get started</a><a href="#releases">Releases</a><a href="#license">License</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer">Source</a></nav></div></header>
 
 <main class="wrap">
   <section class="hero">
@@ -23,7 +23,7 @@
       changed.</p>
     <div class="download">
       <a class="button" id="windows" href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases/latest">Download for Windows</a>
-      <small>Free · Windows 10/11, 64-bit · nothing to install, .NET is inside</small>
+      <small>Free and open source · Windows 10/11, 64-bit · nothing to install, .NET is inside</small>
       <p class="also">Also for
         <a id="macos-arm64" href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases/latest">macOS · Apple Silicon</a>
         <a id="macos-x64" href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases/latest">macOS · Intel</a>
@@ -157,9 +157,11 @@
   </section>
 
   <section class="legal">
-    <h2 id="license">Credits</h2>
+    <h2 id="license">License and credits</h2>
     <p>ADPCM Optimizer is by Magnar Harestad. Thanks to Nah-Kolor for driving me mad enough to develop this tool - and to Magic and Hedgehog especially, for pushing me to dig into the ADPCM format and its pros and cons.</p>
     <p>Its encoder is a C# port of <b>adpcm-xq</b> by David Bryant (BSD 3-clause license). The output is made for <b>Hedgehog</b>'s Amiga ADPCM replay routine, itself developed from routines by <b>Mikael Kalms</b> and <b>BriteLite/Dekadence</b>; the raw-stream decoder used to analyze existing files was checked against Mikael Kalms' adpcm-68k. The window is <b>Avalonia</b> (MIT license), sound goes through <b>PortAudio</b> with <b>NAudio</b>'s sample providers. See the <a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a>.</p>
+    <p>It is free software under the <a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/blob/main/LICENSE">GNU General Public License, version 2 or later</a>,
+      and comes with no warranty.</p>
   </section>
 
   <section class="feedback">
@@ -173,7 +175,7 @@
   </section>
 </main>
 
-<footer><div class="wrap"><span>© 2026 Magnar Harestad</span><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer">Source on GitHub</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases">Releases</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/issues">Report a problem</a></div></footer>
+<footer><div class="wrap"><span>© 2026 Magnar Harestad · GPL v2 or later</span><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer">Source on GitHub</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases">Releases</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/issues">Report a problem</a></div></footer>
 <script>
 // Everything about versions comes from GitHub: the LCD's version and date and the download buttons
 // follow the latest release, and the Releases section lists every release with its notes - so a new

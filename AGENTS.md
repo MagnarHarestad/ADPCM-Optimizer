@@ -25,6 +25,9 @@ IMA ADPCM. Owner: Magnar Harestad.
 
 ## Rules
 
+- License: GNU GPL, version 2 or later (`LICENSE`, the same as MagPlaySID). A new dependency must be
+  GPL-compatible (MIT, BSD, Apache-2.0, LGPL...) and get an entry in `THIRD-PARTY-NOTICES.md`;
+  packages ship `LICENSE` and the notices beside the program.
 - Build `dotnet build AdpcmOptimizer.sln`; test `dotnet test AdpcmOptimizer.sln` before every commit.
 - Verify UI changes by rendering them (headless screenshot), not only by building.
 - Stage explicit paths, never `git add -A`; check `git status` first.

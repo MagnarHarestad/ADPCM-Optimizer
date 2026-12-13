@@ -25,6 +25,6 @@
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.music</string>
   <key>NSHumanReadableCopyright</key>
-  <string>© 2026 Magnar Harestad</string>
+  <string>© 2026 Magnar Harestad. GPL v2 or later.</string>
 </dict>
 </plist>

@@ -50,4 +50,13 @@ dotnet test AdpcmOptimizer.sln
   GitHub release and starts the workflow that adds the Mac packages. The website and the app's update
   check follow the latest release.
 
-See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the software it builds on.
+## License
+
+ADPCM Optimizer is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either version 2 of the License,
+or (at your option) any later version. It is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+
+The third-party software it includes - the adpcm-xq encoder it is ported from (BSD 3-clause), and the
+libraries in the program (MIT, Apache 2.0) - is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

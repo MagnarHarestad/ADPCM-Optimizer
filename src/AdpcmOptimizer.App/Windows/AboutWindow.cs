@@ -56,6 +56,7 @@ internal sealed class AboutWindow : Window
                         new TextBlock { Text = "ADPCM Optimizer", FontSize = 24, FontWeight = FontWeight.Bold, Foreground = AppTheme.Title, Effect = AppTheme.GlowEffect(10, 0.45) },
                         new TextBlock { Text = $"Version {UpdateCheck.Describe(UpdateCheck.Current)[1..]}", Foreground = AppTheme.Subtitle, Margin = new Thickness(1, 2, 0, 0) },
                         new TextBlock { Text = "(c) 2026 Developed by Magnar Harestad", Foreground = AppTheme.Gold, Margin = new Thickness(1, 6, 0, 0) },
+                        new TextBlock { Text = "Free software · GNU General Public License, version 2 or later", Foreground = AppTheme.Subtitle, Margin = new Thickness(1, 2, 0, 0) },
                     },
                 },
             },
@@ -80,6 +81,8 @@ internal sealed class AboutWindow : Window
         Bullet("Period 177 - 20,039 Hz");
         Bullet("Period 161 - 22,030 Hz");
         Bullet("Period 124 - 28,604 Hz (Maximum PAL hardware frequency)");
+        Para("ADPCM Optimizer is free software under the GNU General Public License, version 2 or later, and comes " +
+             "with no warranty. Its source, the license and the third-party notices are on GitHub: https://github.com/MagnarHarestad/ADPCM-Optimizer");
         Para("Website, releases and release notes: " + UpdateCheck.Website, AppTheme.Title);
         Para("Thanks to Nah-Kolor for driving me mad enough to develop this tool. Without Magic and Hedgehog especially pushing me to dig into the ADPCM format and deep-dive into its technical pros and cons, this tool would not have been made.", AppTheme.Subtitle);
 

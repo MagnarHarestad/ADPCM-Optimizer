@@ -74,12 +74,13 @@ if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $pack = Join-Path $PSScriptRoot 'Pack.cs'
 $notices = Join-Path $RepoRoot 'THIRD-PARTY-NOTICES.md'
+$license = Join-Path $RepoRoot 'LICENSE'
 
-# Windows: the one exe, the notices and a short README, in a folder named after the version.
+# Windows: the one exe, the license, the notices and a short README, in a folder named after the version.
 $winName = "ADPCM-Optimizer-$version-windows-x64"
 $winDir = Join-Path $out "win-x64\$winName"
 Publish-App 'win-x64' $version $winDir
-Copy-Item -LiteralPath $notices -Destination $winDir
+Copy-Item -LiteralPath $license, $notices -Destination $winDir
 [System.IO.File]::WriteAllText((Join-Path $winDir 'README.txt'), (@"
 ADPCM Optimizer $version for Windows 10 and 11 (x64)
 
@@ -96,7 +97,7 @@ Invoke-Checked 'pack windows' { dotnet run $pack -- $winDir (Join-Path $out "$wi
 $linName = "ADPCM-Optimizer-$version-linux-x64"
 $linDir = Join-Path $out "linux-x64\$linName"
 Publish-App 'linux-x64' $version $linDir
-Copy-Item -LiteralPath $notices -Destination $linDir
+Copy-Item -LiteralPath $license, $notices -Destination $linDir
 Copy-Item -LiteralPath (Join-Path $RepoRoot 'docs\logo.png') -Destination (Join-Path $linDir 'adpcm-optimizer.png')
 [System.IO.File]::WriteAllText((Join-Path $linDir 'adpcm-optimizer.desktop'), (@"
 [Desktop Entry]

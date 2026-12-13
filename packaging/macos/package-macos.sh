@@ -23,7 +23,7 @@ dotnet publish "$root/src/AdpcmOptimizer.App" -c Release -r "$rid" --self-contai
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R "$out/publish/." "$app/Contents/MacOS/"
-cp "$root/THIRD-PARTY-NOTICES.md" "$app/Contents/Resources/"
+cp "$root/LICENSE" "$root/THIRD-PARTY-NOTICES.md" "$app/Contents/Resources/"
 sed "s/VERSION/$version/g" "$root/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
 
 # The icon, from the website's logo (the app icon's 256 px frame), at every size macOS asks for.

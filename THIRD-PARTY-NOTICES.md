@@ -1,6 +1,8 @@
 # Third-party notices
 
-ADPCM Optimizer contains or is derived from the following third-party software.
+ADPCM Optimizer itself is free software under the GNU General Public License, version 2 or later -
+see [LICENSE](LICENSE). It contains or is derived from the following third-party software, each under
+its own license, all compatible with that.
 
 ## adpcm-xq
 
