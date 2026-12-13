@@ -1,30 +1,53 @@
 # ADPCM Optimizer
 
-A WinForms utility for preparing audio and testing `adpcm-xq.exe` settings.
+Prepares, optimizes and converts audio to 4-bit IMA ADPCM for Amiga replay routines (Hedgehog's,
+and Mikael Kalms' and BriteLite's before it) - for Windows, macOS and Linux.
+
+**Website and downloads:** https://magnarharestad.github.io/ADPCM-Optimizer/
+
+![ADPCM Optimizer](docs/screenshots/main.png)
 
 ## What it does
 
-- Convert a source WAV into a 16-bit PCM staging file.
-- Run `adpcm-xq.exe` with your chosen block size, noise shaping and lookahead.
-- Optimize by trying multiple combinations of:
-  - lookahead
-  - noise shaping on/off
-  - lowpass cutoff
-  - true peak ceiling
-- Decode the produced ADPCM WAV back to PCM for analysis.
-- Compare original and decoded audio with SNR, PSNR, RMSE and peak error.
-- Preview original, decoded and A/B alternation from the UI.
-- Stop preview or A/B playback at any time.
-- Use Amiga PAL period templates for 177, 161 and 124.
-- Show encoding progress as a percentage in the green progress bar.
-- Write the HTML report only after Optimize & Convert.
+- Converts a WAV to IMA ADPCM through a mastering-grade chain: Kaiser-windowed sinc resampling to an
+  Amiga PAL rate (periods 177, 161, 124) or any rate, lowpass, DC-offset correction, LUFS
+  normalization with an oversampled True Peak ceiling, silence padding and TPDF dither.
+- **Optimize & Convert** tries lookahead levels, noise shaping on/off and lowpass cutoffs on
+  excerpts of the song, scores each candidate (SNR, PSNR), and encodes the best on the whole file.
+- Preview the original and the decoded ADPCM, or **A/B Compare** them sample-synced with a live
+  spectrum of both and their difference.
+- **Report History** of every run with Score/SNR charts; reload any run's settings.
+- **Analyze Existing Files** made by other encoders, including headerless raw streams.
+- **Export Resampled WAV** for plain 16-bit WAV at any rate.
+- The adpcm-xq encoder is built in - nothing else to install.
 
-## Notes
+## Build and run
 
-- The project targets `net9.0-windows` and is intended for Visual Studio on Windows.
-- `adpcm-xq.exe` is expected to be next to the built app or selected manually in the UI.
-- The app works with WAV input. `adpcm-xq` itself expects WAV input and output.
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
-## Build
+```
+dotnet build AdpcmOptimizer.sln
+dotnet run --project src/AdpcmOptimizer.App
+dotnet test AdpcmOptimizer.sln
+```
 
-Open `AdpcmOptimizer.sln` in Visual Studio and build the solution.
+| Path | What |
+|---|---|
+| `src/AdpcmOptimizer.Core` | The engine: encoder, DSP chain, optimizer, settings and report stores. No UI. |
+| `src/AdpcmOptimizer.App` | The Avalonia app (`ADPCM-Optimizer`): windows, theme, PortAudio playback, update check. |
+| `tests/AdpcmOptimizer.Tests` | Engine tests and headless window tests; also renders the website's screenshots. |
+| `docs/` | The website (GitHub Pages). |
+| `tools/` | `Publish-Latest.ps1` (the latest build to try), `Release.ps1` (a release). |
+| `packaging/macos`, `.github/workflows` | The Mac app, built on GitHub's Mac for each release. |
+
+## Latest build and releases
+
+- `.\tools\Publish-Latest.ps1` builds the working tree into `Publish-latest\ADPCM-Optimizer.exe`
+  (git-ignored), with `manifest.json` saying which version and commit it is.
+- The version lives in `src/AdpcmOptimizer.App/AdpcmOptimizer.App.csproj` (`<Version>`). To release:
+  bump it, add its section to [CHANGELOG.md](CHANGELOG.md), commit and push, then run
+  `.\tools\Release.ps1`. It tests, packages Windows and Linux on this PC, tags `vX.Y`, publishes the
+  GitHub release and starts the workflow that adds the Mac packages. The website and the app's update
+  check follow the latest release.
+
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the software it builds on.

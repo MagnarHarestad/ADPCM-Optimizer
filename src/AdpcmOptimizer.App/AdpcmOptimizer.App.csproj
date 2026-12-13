@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ADPCM Optimizer's window, in Avalonia, for Windows, macOS and Linux. Playback goes through
+       PortAudio (PortAudioSharp2 ships the native library for each system); NAudio.Core supplies
+       the managed sample providers and resampler. Everything else is in AdpcmOptimizer.Core. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>ADPCM-Optimizer</AssemblyName>
+    <RootNamespace>AdpcmOptimizer.App</RootNamespace>
+    <!-- The one version number: the title bar, About, the update check and tools/Release.ps1 all
+         read it. Bump it here only. -->
+    <Version>2.0</Version>
+    <Product>ADPCM Optimizer</Product>
+    <Company>Magnar Harestad</Company>
+    <Copyright>(c) 2026 Magnar Harestad</Copyright>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- On the .exe for Explorer and the taskbar, and embedded for the windows' title bars, which
+         the .exe's own icon does not reach. Every frame is PNG, which Avalonia reads. -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AdpcmOptimizer.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AdpcmOptimizer.Core\AdpcmOptimizer.Core.csproj" />
+    <PackageReference Include="Avalonia" Version="11.3.20" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.20" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.20" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.20" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="PortAudioSharp2" Version="1.0.6" />
+    <EmbeddedResource Include="app.ico" LogicalName="AdpcmOptimizer.app.ico" />
+  </ItemGroup>
+
+</Project>

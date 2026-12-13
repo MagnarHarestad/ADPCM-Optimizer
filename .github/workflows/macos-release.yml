@@ -1,0 +1,65 @@
+name: macos-release
+
+# The Mac packages of a release. Windows and Linux are built on Windows by tools/Release.ps1, which
+# then starts this workflow for the tag it has just released: macOS apps can only be signed on a
+# Mac. Both architectures are built and added to that release on GitHub.
+#   gh workflow run macos-release.yml -f tag=v2.0
+# Run by hand with "build only" it builds the packages as artifacts, without touching a release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and add the Mac packages to (e.g. v2.0)
+        required: true
+      upload:
+        description: Add the packages to the release (off = artifacts only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Package
+        run: bash packaging/macos/package-macos.sh ${{ matrix.rid }} "${TAG#v}"
+        env:
+          TAG: ${{ inputs.tag }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.rid }}
+          path: out/${{ matrix.rid }}/ADPCM-Optimizer-*.zip
+          if-no-files-found: error
+      - name: Add to the release
+        if: inputs.upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" out/${{ matrix.rid }}/ADPCM-Optimizer-*.zip --clobber
+
+  checksums:
+    if: inputs.upload
+    needs: macos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh SHA256SUMS.txt with every package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir dist && cd dist
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p 'ADPCM-Optimizer-*'
+          sha256sum ADPCM-Optimizer-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber

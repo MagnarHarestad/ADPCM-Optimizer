@@ -5,3 +5,10 @@ obj/
 *.suo
 *.cache
 .claude/
+TestResults/
+
+# The latest local build (tools/Publish-Latest.ps1): run it from there, it is never committed.
+Publish-latest/
+
+# Release packages (tools/Release.ps1) - they are uploaded to the GitHub release instead.
+/out/

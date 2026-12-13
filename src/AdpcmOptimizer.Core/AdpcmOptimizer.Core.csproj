@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything that is not the window: the embedded adpcm-xq encoder, the DSP chain (resampler,
+       filters, loudness and true-peak meters, dither), the optimizer, and the settings/report
+       stores. No UI and no audio-device code, so the tests and any front end can share it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AdpcmOptimizer</RootNamespace>
+    <AssemblyName>AdpcmOptimizer.Core</AssemblyName>
+  </PropertyGroup>
+
+</Project>

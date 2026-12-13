@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADPCM Optimizer - prepares, optimizes and converts audio to Amiga IMA ADPCM</title>
+<meta name="description" content="ADPCM Optimizer prepares audio for Amiga IMA ADPCM replay routines and converts it - a mastering-grade chain of sinc resampling, lowpass, DC-offset correction, LUFS normalization with a true-peak ceiling and dither, an optimizer that searches for the encoder settings that sound best, and a sample-synced A/B compare with a live spectrum. For Windows, macOS and Linux.">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header><div class="wrap"><img src="favicon.png" alt=""><a class="brand" href="./">ADPCM Optimizer</a>
+  <nav><a href="#highlights">Highlights</a><a href="#features">Features</a><a href="#start">Get started</a><a href="#releases">Releases</a><a href="#license">Credits</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer">Source</a></nav></div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <img src="logo.png" alt="ADPCM Optimizer logo">
+    <h1><span class="big">ADPCM</span><span class="small">OPTIMIZER</span></h1>
+    <div class="lcd"><b id="version">latest</b><span>RELEASED <time id="released"></time></span><span>WINDOWS · MACOS · LINUX</span></div>
+    <p class="lead">Turns a WAV into 4-bit IMA ADPCM for Amiga replay routines - and makes it sound as good as
+      4 bits allow. A mastering-grade chain prepares the audio, an optimizer tries the encoder's settings
+      and keeps the one that scores best, and an A/B compare lets you hear - and see - what the encoder
+      changed.</p>
+    <div class="download">
+      <a class="button" id="windows" href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases/latest">Download for Windows</a>
+      <small>Free · Windows 10/11, 64-bit · nothing to install, .NET is inside</small>
+      <p class="also">Also for
+        <a id="macos-arm64" href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases/latest">macOS · Apple Silicon</a>
+        <a id="macos-x64" href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases/latest">macOS · Intel</a>
+        <a id="linux-x64" href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases/latest">Linux · x64</a>
+        <a class="plain" id="notes" href="#releases">release notes</a>
+        <a class="plain" href="#mac">opening it on a Mac</a></p>
+    </div>
+  </section>
+
+  <figure class="shot">
+    <img src="screenshots/main.png?v=1" width="1340" height="900" alt="ADPCM Optimizer after an Optimize &amp; Convert run: the blue LCD showing 28 604 Hz stereo at PAL 124 and DONE, the command bar with Convert and Optimize &amp; Convert lit, the settings in sections on the left - files, output format, processing with LED switches, ADPCM encoder and the optimizer's search - and the log on the right with the run's report: loudness at each stage, the best of 12 candidates and all of them ranked">
+    <figcaption>After an Optimize &amp; Convert run: the LCD shows the target - 28 604 Hz stereo, Amiga PAL period 124 - and the log the report: loudness at every stage, and all twelve candidates ranked by how close the ADPCM came to the prepared audio.</figcaption>
+  </figure>
+
+  <section aria-labelledby="highlights">
+  <h2 id="highlights">Highlights</h2>
+  <p class="lead">Everything between a studio WAV and a file the Amiga plays well.</p>
+  <div class="bento">
+
+    <article class="hl wide panel">
+      <div class="media"><img src="screenshots/ab-compare.png?v=1" width="1340" height="900" loading="lazy" alt="A/B Compare running: the log has become a live spectrum of the original in blue, the decoded ADPCM in orange and their difference in pink, the legend lighting the side being heard; the LCD reads A/B, decoded active"></div>
+      <div class="body">
+        <span class="tag">A/B Compare</span>
+        <h3>Hear what the encoder did - and see it</h3>
+        <p>The original and the decoded ADPCM play from one shared clock, switching back and forth on the beat you choose, never drifting. A live spectrum draws both and their difference, so the treble the 4 bits could not follow shows as it plays.</p>
+      </div>
+    </article>
+
+    <article class="hl panel">
+      <div class="media chain" aria-hidden="true">
+        <span>WAV</span><i>→</i><span>SINC RESAMPLE</span><i>→</i><span>LOWPASS</span><i>→</i><span>DC</span><i>→</i><span>LUFS · TRUE PEAK</span><i>→</i><span>DITHER</span><i>→</i><span>ADPCM</span>
+      </div>
+      <div class="body">
+        <span class="tag">Preparation</span>
+        <h3>A mastering-grade chain</h3>
+        <p>Kaiser-windowed sinc resampling, a lowpass suggested for the target rate, DC removed, loudness set in LUFS under an oversampled true-peak ceiling, TPDF dither.</p>
+      </div>
+    </article>
+
+    <article class="hl panel">
+      <div class="media chain" aria-hidden="true">
+        <span>LOOKAHEAD 10 · 12</span><span>NOISE ON / OFF</span><span>LOWPASS 7900 · 9900 · 11900</span><span>12 CANDIDATES → BEST SCORE 91.39</span>
+      </div>
+      <div class="body">
+        <span class="tag">Optimize &amp; Convert</span>
+        <h3>The settings that sound best</h3>
+        <p>Every combination of lookahead, noise shaping and lowpass you list is encoded on excerpts of the song and scored on SNR and PSNR; the best is encoded on the whole file.</p>
+      </div>
+    </article>
+
+    <article class="hl wide panel">
+      <div class="media"><img src="screenshots/report-history.png?v=1" width="1100" height="760" loading="lazy" alt="Report History: every run with its date, file, best candidate, SNR, PSNR, score and time, and a chart of one song's score and SNR over its five runs"></div>
+      <div class="body">
+        <span class="tag">Report History</span>
+        <h3>Every run kept, every setting reloadable</h3>
+        <p>Each conversion is saved with its settings and scores. Chart a song's runs over time, and load any run's settings back with a double-click to carry on from there.</p>
+      </div>
+    </article>
+
+    <article class="hl panel">
+      <div class="media"><img src="screenshots/export-wav.png?v=1" width="900" height="820" loading="lazy" alt="Export Resampled WAV: input and output, target rate 22050 with presets, stereo, and each stage of the chain with its own LED switch"></div>
+      <div class="body">
+        <span class="tag">Export WAV</span>
+        <h3>The same chain, to plain WAV</h3>
+        <p>Any WAV to 16-bit WAV at any rate - 44.1 kHz to 22050 Hz, say - through the same resampler, filters, loudness and dither, each stage switchable.</p>
+      </div>
+    </article>
+
+    <article class="hl panel">
+      <div class="media chain" aria-hidden="true">
+        <span>PAL 177 · 20 039 Hz</span><span>PAL 161 · 22 030 Hz</span><span>PAL 124 · 28 604 Hz</span>
+      </div>
+      <div class="body">
+        <span class="tag">For the Amiga</span>
+        <h3>Made for real replay routines</h3>
+        <p>Amiga PAL period templates, and output checked against Hedgehog's ADPCM replay routine - itself from Mikael Kalms' and BriteLite's - with its assembly source and real files.</p>
+      </div>
+    </article>
+
+    <article class="hl panel">
+      <div class="media platforms" aria-hidden="true">
+        <span>Windows 10/11</span><span>macOS · Apple Silicon</span><span>macOS · Intel</span><span>Linux x64</span>
+      </div>
+      <div class="body">
+        <span class="tag">Everywhere</span>
+        <h3>Windows, macOS and Linux</h3>
+        <p>One app on every system, nothing to install - .NET and the encoder are inside. It tells you when a newer version is out, if you want it to.</p>
+      </div>
+    </article>
+
+  </div>
+  </section>
+
+  <h2 id="features">What it does</h2>
+  <p class="lead">From the source file to the ADPCM, and a way back to check it.</p>
+  <div class="grid">
+    <div class="card panel"><h3>Sample rate</h3><p>A polyphase, Kaiser-windowed sinc resampler with 2048 phases - the class of algorithm mastering tools use - to an Amiga PAL rate or any rate you type.</p></div>
+    <div class="card panel"><h3>Lowpass</h3><p>4-bit ADPCM cannot follow fast changes, so the treble it would turn to grain is filtered out first; the cutoff is suggested for each Amiga rate, or set by hand.</p></div>
+    <div class="card panel"><h3>Loudness and true peak</h3><p>Normalized to a LUFS target - measured as ITU-R BS.1770 does, within 0.12 dB of Sound Forge on a real file - under a true-peak ceiling found by oversampling.</p></div>
+    <div class="card panel"><h3>DC offset and dither</h3><p>The file's own DC bias measured and removed per channel, a manual nudge on top if you want one, and TPDF dither down to 16 bits.</p></div>
+    <div class="card panel"><h3>The adpcm-xq encoder, inside</h3><p>A port of David Bryant's adpcm-xq with its lookahead search and dynamic noise shaping, its blocks encoded on every core - byte for byte what one core gives.</p></div>
+    <div class="card panel"><h3>Silence padding</h3><p>Seconds of silence before the song starts, added to the final file only - and kept in step when you A/B compare it.</p></div>
+    <div class="card panel"><h3>Preview</h3><p>Play the original or the decoded ADPCM on its own, or A/B them sample-synced at the interval you choose, with a spectrum of both and their difference.</p></div>
+    <div class="card panel"><h3>Analyze existing files</h3><p>Score ADPCM made with other encoders against its original - headerless raw streams and stereo split into two mono files too - and keep it in the history.</p></div>
+    <div class="card panel"><h3>Settings your way</h3><p>Everything is remembered between sessions; save and load complete settings as JSON presets for each project or target.</p></div>
+  </div>
+
+  <h2 id="start">Get started</h2>
+  <ol class="steps">
+    <li>Download the package for your system from the <a href="#releases">latest release</a>. .NET is inside - there is nothing else to install.</li>
+    <li><b>Windows:</b> unzip it anywhere and run <code>ADPCM-Optimizer.exe</code>. <b>Mac:</b> unzip it and move <i>ADPCM Optimizer</i> to Applications. <b>Linux:</b> unpack it and run <code>./ADPCM-Optimizer</code>.</li>
+    <li>Choose an input WAV, pick an Amiga period template (or type a rate), and press <b>Convert</b> - or <b>Optimize &amp; Convert</b> to let it find the best settings.</li>
+    <li>Press <b>A/B Compare</b> to hear the original and the ADPCM in turn. <b>F1</b> opens Help, which explains every setting and why it works the way it does.</li>
+  </ol>
+  <div class="note panel"><p>The Windows exe is not code-signed, so Windows SmartScreen may say it comes from an unknown publisher. Choose <b>More info → Run anyway</b>.</p></div>
+  <div class="note panel" id="mac">
+    <p><b>On a Mac</b>, the app is not notarised by Apple, so macOS stops it the first time it is opened:</p>
+    <ul>
+      <li><b>macOS 15 Sequoia and later:</b> try to open ADPCM Optimizer once and close the warning. Then go to <b>System Settings → Privacy &amp; Security</b>, scroll down to the line about ADPCM Optimizer and choose <b>Open Anyway</b>.</li>
+      <li><b>macOS 14 and earlier:</b> right-click ADPCM Optimizer, choose <b>Open</b>, then <b>Open</b> again.</li>
+      <li>If macOS says the app <i>is damaged and can't be opened</i>, it is the mark macOS puts on everything downloaded, not the app. Remove it in Terminal:</li>
+    </ul>
+    <pre><code>xattr -dr com.apple.quarantine "/Applications/ADPCM Optimizer.app"</code></pre>
+    <p class="small">That tells macOS to stop checking this one app, so only do it for software you trust. It is needed once, not every time.</p>
+  </div>
+
+  <section aria-labelledby="releases">
+    <h2 id="releases">Releases</h2>
+    <p class="lead">Every version and what changed in it, newest first - straight from GitHub.</p>
+    <div class="releases" id="release-list"><p class="empty">Loading the releases from GitHub... If nothing appears, see <a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases">the releases on GitHub</a>.</p></div>
+  </section>
+
+  <section class="legal">
+    <h2 id="license">Credits</h2>
+    <p>ADPCM Optimizer is by Magnar Harestad. Thanks to Nah-Kolor for driving me mad enough to develop this tool - and to Magic and Hedgehog especially, for pushing me to dig into the ADPCM format and its pros and cons.</p>
+    <p>Its encoder is a C# port of <b>adpcm-xq</b> by David Bryant (BSD 3-clause license). The output is made for <b>Hedgehog</b>'s Amiga ADPCM replay routine, itself developed from routines by <b>Mikael Kalms</b> and <b>BriteLite/Dekadence</b>; the raw-stream decoder used to analyze existing files was checked against Mikael Kalms' adpcm-68k. The window is <b>Avalonia</b> (MIT license), sound goes through <b>PortAudio</b> with <b>NAudio</b>'s sample providers. See the <a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a>.</p>
+  </section>
+
+  <section class="feedback">
+    <h2 id="feedback">Leave feedback</h2>
+    <p class="lead">One line is enough. It opens as an issue on GitHub, filled in and ready for you to press <b>Create</b>. You need a free GitHub account, and the issue is public.</p>
+    <form id="feedback-form" action="https://github.com/MagnarHarestad/ADPCM-Optimizer/issues/new" method="get" target="_blank">
+      <input id="feedback-text" name="title" type="text" maxlength="140" required autocomplete="off" aria-label="Your feedback, in one line" placeholder="What works, what doesn't, what you'd like next">
+      <button class="button" type="submit">Open on GitHub</button>
+    </form>
+    <p class="sent" id="feedback-sent" role="status"></p>
+  </section>
+</main>
+
+<footer><div class="wrap"><span>© 2026 Magnar Harestad</span><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer">Source on GitHub</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/releases">Releases</a><a href="https://github.com/MagnarHarestad/ADPCM-Optimizer/issues">Report a problem</a></div></footer>
+<script>
+// Everything about versions comes from GitHub: the LCD's version and date and the download buttons
+// follow the latest release, and the Releases section lists every release with its notes - so a new
+// release shows here without this page changing.
+const repo = 'MagnarHarestad/ADPCM-Optimizer';
+const escape = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// The release notes' Markdown, enough of it for CHANGELOG.md: paragraphs, "- " lists, **bold**,
+// `code` and links. The table of downloads is left out - the buttons above are the downloads.
+function notesHtml(markdown) {
+  const inline = s => escape(s)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/(https:\/\/[^\s)<]*[^\s)<.,;:])/g, '<a href="$1">$1</a>');
+  let html = '', list = false, para = [];
+  const flush = () => { if (para.length) { html += '<p>' + inline(para.join(' ')) + '</p>'; para = []; } };
+  for (const raw of (markdown || '').replace(/\r/g, '').split('\n')) {
+    const line = raw.trim();
+    if (line.startsWith('|')) continue;
+    if (/^[-*] /.test(line)) {
+      flush();
+      if (!list) { html += '<ul>'; list = true; }
+      html += '<li>' + inline(line.slice(2)) + '</li>';
+    } else if (line === '') {
+      flush();
+      if (list) { html += '</ul>'; list = false; }
+    } else if (list && /^\s{2,}/.test(raw)) {
+      html = html.replace(/<\/li>$/, ' ' + inline(line) + '</li>');
+    } else {
+      if (list) { html += '</ul>'; list = false; }
+      para.push(line);
+    }
+  }
+  flush();
+  if (list) html += '</ul>';
+  return html;
+}
+
+const suffixes = [['windows', '-windows-x64.zip'], ['macos-arm64', '-macos-arm64.zip'], ['macos-x64', '-macos-x64.zip'], ['linux-x64', '-linux-x64.tar.gz']];
+
+fetch('https://api.github.com/repos/' + repo + '/releases?per_page=30')
+  .then(response => response.ok ? response.json() : [])
+  .then(releases => {
+    releases = releases.filter(r => !r.draft && !r.prerelease && /^v\d/.test(r.tag_name));
+    const list = document.getElementById('release-list');
+    if (!releases.length) {
+      list.innerHTML = '<p class="empty">No releases yet - see <a href="https://github.com/' + repo + '/releases">GitHub</a>.</p>';
+      return;
+    }
+
+    // The newest published release fills the LCD and the download buttons.
+    const latest = releases[0];
+    document.getElementById('version').textContent = latest.tag_name;
+    const day = (latest.published_at || '').slice(0, 10);
+    const time = document.getElementById('released');
+    time.textContent = day;
+    time.dateTime = day;
+    for (const [id, suffix] of suffixes) {
+      const asset = (latest.assets || []).find(a => a.name.endsWith(suffix));
+      document.getElementById(id).href = asset ? asset.browser_download_url : latest.html_url;
+    }
+
+    list.innerHTML = releases.map((r, i) => {
+      const date = (r.published_at || '').slice(0, 10);
+      const files = (r.assets || []).filter(a => suffixes.some(([, s]) => a.name.endsWith(s)));
+      const links = files.map(a => {
+        const kind = suffixes.find(([, s]) => a.name.endsWith(s))[0].replace('-', ' · ').replace('windows', 'Windows').replace('macos', 'macOS').replace('linux', 'Linux');
+        return '<a href="' + escape(a.browser_download_url) + '">' + escape(kind) + '</a>';
+      }).join('');
+      return '<article class="release panel"><header><h3>' + escape(r.name || r.tag_name) + '</h3>' +
+        (i === 0 ? '<span class="badge">LATEST</span>' : '') +
+        '<time datetime="' + escape(date) + '">' + escape(date) + '</time>' +
+        '<span class="links">' + links + '<a href="' + escape(r.html_url) + '">on GitHub</a></span></header>' +
+        '<div class="notes">' + notesHtml((r.body || '').split(/\n\s*\|\s*Download/)[0]) + '</div></article>';
+    }).join('');
+  })
+  .catch(() => {});
+
+// The one-liner as a new issue on GitHub, its title marked as feedback. GitHub's own page creates
+// it: a page like this one holds no key to do so, and the visitor signs in there.
+document.getElementById('feedback-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = document.getElementById('feedback-text');
+  const text = input.value.trim();
+  if (!text) {
+    input.value = '';
+    input.focus();
+    return;
+  }
+  const version = document.getElementById('version').textContent;
+  const title = encodeURIComponent('Feedback: ' + text);
+  const body = encodeURIComponent('Sent from the website, ADPCM Optimizer ' + version + '.');
+  window.open(event.target.action + '?title=' + title + '&body=' + body, '_blank', 'noopener');
+  input.value = '';
+  document.getElementById('feedback-sent').textContent = 'Opened on GitHub in a new tab - press Create there to send it.';
+});
+</script>
+</body>
+</html>
