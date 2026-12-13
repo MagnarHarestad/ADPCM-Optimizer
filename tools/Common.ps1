@@ -21,7 +21,13 @@ function Get-GitValue([string[]] $gitArgs) {
 }
 
 function Invoke-Checked([string] $what, [scriptblock] $command) {
-    & $command
+    # git, gh and dotnet write progress to stderr ("To https://github.com/..."), which Windows
+    # PowerShell turns into a terminating error under ErrorActionPreference Stop - the v2.0 release
+    # stopped right after pushing its tag that way. Only the exit code says whether it failed.
+    $eap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $command 2>&1 | ForEach-Object { Write-Host "$_" } }
+    finally { $ErrorActionPreference = $eap }
     if ($LASTEXITCODE -ne 0) { throw "$what failed (exit code $LASTEXITCODE)." }
 }
 
