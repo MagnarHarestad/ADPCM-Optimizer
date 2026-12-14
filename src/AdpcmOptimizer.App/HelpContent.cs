@@ -290,10 +290,19 @@ internal static class HelpContent
           "verified byte-identical to the old single-threaded result on a real file, with a 3.39x " +
           "speedup on an 8-core machine. With noise shaping on, blocks can't be parallelized this way: " +
           "its error-feedback state genuinely carries from one block into the next (not just a setting, " +
-          "but per-sample values only known once the previous block has actually finished encoding), so " +
-          "that case still runs on a single core to keep the output exact. (A related idea -- also " +
-          "parallelizing the smaller per-block step-index search -- was tried and measured net-neutral " +
-          "to slightly negative, so it was reverted rather than kept for no real benefit.)");
+          "but per-sample values only known once the previous block has actually finished encoding). " +
+          "The left and right channels of a stereo file never share encoder state, though, so they are " +
+          "encoded at the same time on two cores - again byte-identical, about twice as fast. (A related " +
+          "idea -- also parallelizing the smaller per-block step-index search -- was tried and measured " +
+          "net-neutral to slightly negative, so it was reverted rather than kept for no real benefit.)");
+        Q("What else runs on several cores?");
+        P("Everything that takes long in preparing and measuring the audio: the resampler, the lowpass " +
+          "filter and the true-peak meter all split the file across every core, and the original file's " +
+          "loudness and true peak are measured while it is being resampled. Each computes every sample " +
+          "exactly as one pass over the file would, so the output, the readings and the scores are " +
+          "bit-for-bit what the single-threaded versions gave - verified against them across all the " +
+          "app's options. On a 3-minute file and an 8-thread CPU, Optimize & Convert and Convert take " +
+          "a quarter to a third of the time they used to, Export Resampled WAV and Analyze about a seventh.");
 
         H("AMIGA PLAYBACK COMPATIBILITY");
         Q("Has output been checked against real Amiga ADPCM playback code, not just this app's own decoder?");

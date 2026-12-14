@@ -59,7 +59,6 @@ public static class AdpcmXqCodec
         public readonly int NumChannels;
         public readonly int SampleRate;
         public readonly int ConfigFlags;
-        public short[]? DynamicShapingArray;
         public short LastShapingWeight;
         public int StaticShapingWeight = 1024;
 
@@ -232,6 +231,73 @@ public static class AdpcmXqCodec
                     }
                 }
             });
+        }
+        else if (numChannels == 2 && blocks.Count > 1)
+        {
+            // Stereo that has to run block after block (noise shaping on, or lookahead below 3):
+            // the two channels never share encoder state - each has its own predictor, step
+            // index and noise-shaping error, and writes its own bytes of every block. The only
+            // thing they share is the dynamic noise-shaping curve, which is computed from the
+            // input alone (carrying one value from block to block), so it is worked out for all
+            // blocks first. Then left and right are encoded at the same time, each in exactly
+            // the order the single-threaded loop used: byte-identical output, and stereo now takes
+            // about as long as mono (it took twice as long).
+            short[]?[]? dynamicShaping = null;
+            if (noiseShapingMode == NoiseShapingDynamic)
+            {
+                dynamicShaping = new short[blocks.Count][];
+                short lastWeight = 0;
+                for (int i = 0; i < blocks.Count; i++)
+                {
+                    var (blockInput, blockInOffset) = PrepareBlockInput(blocks[i]);
+                    dynamicShaping[i] = GenerateBlockDns(blockInput, blockInOffset, blocks[i].ThisBlockAdpcmSamples, numChannels, sampleRate, ref lastWeight);
+                }
+            }
+
+            int completedBlocks = 0;
+            int lastReportedPercent = -1;
+            var progressLock = new object();
+
+            void EncodeChannel(int ch)
+            {
+                var ctx = new AdpcmContext(numChannels, sampleRate, lookaheadLevel & LookaheadDepthMask, noiseShapingMode);
+                ctx.SetShapingWeight(staticShapingWeight);
+                for (int i = 0; i < blocks.Count; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var plan = blocks[i];
+                    var (blockInput, blockInOffset) = PrepareBlockInput(plan);
+                    EncodeBlockChannel(ctx, ch, output, plan.OutputByteOffset, blockInput, blockInOffset, plan.ThisBlockAdpcmSamples, dynamicShaping?[i], cancellationToken);
+
+                    if (onProgress != null)
+                    {
+                        int done = Interlocked.Increment(ref completedBlocks);
+                        int percent = (int)(done * 100L / (blocks.Count * 2L));
+                        lock (progressLock)
+                        {
+                            if (percent > lastReportedPercent)
+                            {
+                                lastReportedPercent = percent;
+                                onProgress(percent);
+                            }
+                        }
+                    }
+                }
+            }
+
+            var right = Task.Run(() => EncodeChannel(1), cancellationToken);
+            try
+            {
+                EncodeChannel(0);
+            }
+            finally
+            {
+                // Always wait for the other channel, so it never outlives this call.
+                try { right.Wait(CancellationToken.None); } catch (AggregateException) { }
+            }
+            if (right.IsFaulted)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(right.Exception!.InnerException!).Throw();
+            cancellationToken.ThrowIfCancellationRequested();
         }
         else
         {
@@ -486,24 +552,53 @@ public static class AdpcmXqCodec
 
     private static void EncodeBlock(AdpcmContext ctx, byte[] outbuf, int outOffset, short[] inbuf, int inOffset, int inbufcount, CancellationToken cancellationToken = default)
     {
+        if (inbufcount == 0)
+            return;
+
+        short[]? dynamicShaping = (ctx.ConfigFlags & NoiseShapingDynamic) != 0
+            ? GenerateBlockDns(inbuf, inOffset, inbufcount, ctx.NumChannels, ctx.SampleRate, ref ctx.LastShapingWeight)
+            : null;
+
+        // The channels of a block are independent of each other (see the stereo path in Encode).
+        for (int ch = 0; ch < ctx.NumChannels; ch++)
+            EncodeBlockChannel(ctx, ch, outbuf, outOffset, inbuf, inOffset, inbufcount, dynamicShaping, cancellationToken);
+    }
+
+    // The dynamic noise-shaping weights for a block's samples after its header sample: computed
+    // from the input alone, continuing from the previous block's last weight.
+    private static short[]? GenerateBlockDns(short[] inbuf, int inOffset, int inbufcount, int nch, int sampleRate, ref short lastWeight)
+    {
+        int count = inbufcount - 1;
+        if (count <= 0)
+            return null;
+
+        var values = new short[count];
+        GenerateDnsValues(inbuf, inOffset + nch, count, nch, sampleRate, values, -512, lastWeight);
+        lastWeight = values[count - 1];
+        return values;
+    }
+
+    // One channel of one block: header (first sample and step index) and its nibbles.
+    private static void EncodeBlockChannel(AdpcmContext ctx, int ch, byte[] outbuf, int outOffset, short[] inbuf, int inOffset, int inbufcount,
+        short[]? dynamicShaping, CancellationToken cancellationToken)
+    {
         int nch = ctx.NumChannels;
         if (inbufcount == 0)
             return;
 
-        int p = inOffset;
-        for (int ch = 0; ch < nch; ch++)
-            ctx.Channels[ch].PcmData = inbuf[p++];
+        ctx.Channels[ch].PcmData = inbuf[inOffset + ch];
 
         inbufcount--;
-        int baseOffset = p;
+        int baseOffset = inOffset + nch;
 
-        if (inbufcount > 0 && (ctx.Channels[0].Index < 0 || (ctx.ConfigFlags & LookaheadDepthMask) >= 3))
+        // Every channel's index is set in the same blocks, so "this channel has no index yet"
+        // is the same test adpcm-xq makes on channel 0.
+        if (inbufcount > 0 && (ctx.Channels[ch].Index < 0 || (ctx.ConfigFlags & LookaheadDepthMask) >= 3))
         {
             int flags = 16 | LookaheadNoBranching;
             if ((flags & LookaheadDepthMask) > inbufcount - 1)
                 flags = (flags & ~LookaheadDepthMask) + (inbufcount - 1);
 
-            for (int ch = 0; ch < nch; ch++)
             {
                 ulong minErr = ulong.MaxValue;
                 var errorPerIndex = new ulong[89];
@@ -551,34 +646,22 @@ public static class AdpcmXqCodec
             }
         }
 
-        for (int ch = 0; ch < nch; ch++)
-        {
-            outbuf[outOffset + 0] = (byte)(ctx.Channels[ch].PcmData & 0xFF);
-            outbuf[outOffset + 1] = (byte)((ctx.Channels[ch].PcmData >> 8) & 0xFF);
-            outbuf[outOffset + 2] = (byte)ctx.Channels[ch].Index;
-            outbuf[outOffset + 3] = 0;
-            outOffset += 4;
-        }
-
-        if (inbufcount > 0 && (ctx.ConfigFlags & NoiseShapingDynamic) != 0)
-        {
-            ctx.DynamicShapingArray = new short[inbufcount];
-            GenerateDnsValues(inbuf, baseOffset, inbufcount, nch, ctx.SampleRate, ctx.DynamicShapingArray, -512, ctx.LastShapingWeight);
-            ctx.LastShapingWeight = ctx.DynamicShapingArray[inbufcount - 1];
-        }
+        int header = outOffset + ch * 4;
+        outbuf[header + 0] = (byte)(ctx.Channels[ch].PcmData & 0xFF);
+        outbuf[header + 1] = (byte)((ctx.Channels[ch].PcmData >> 8) & 0xFF);
+        outbuf[header + 2] = (byte)ctx.Channels[ch].Index;
+        outbuf[header + 3] = 0;
 
         if (inbufcount > 0)
-            EncodeChunks(ctx, outbuf, outOffset, inbuf, baseOffset, inbufcount, cancellationToken);
-
-        ctx.DynamicShapingArray = null;
+            EncodeChunks(ctx, ch, outbuf, outOffset + nch * 4, inbuf, baseOffset, inbufcount, dynamicShaping, cancellationToken);
     }
 
-    private static void EncodeChunks(AdpcmContext ctx, byte[] outbuf, int outOffset, short[] samples, int inOffset, int inbufcount, CancellationToken cancellationToken = default)
+    private static void EncodeChunks(AdpcmContext ctx, int ch, byte[] outbuf, int outOffset, short[] samples, int inOffset, int inbufcount,
+        short[]? dynamicShaping, CancellationToken cancellationToken)
     {
         const int bps = 4;
         int nch = ctx.NumChannels;
 
-        for (int ch = 0; ch < nch; ch++)
         {
             int shiftbits = 0, numbits = 0, j = 0;
 
@@ -593,7 +676,7 @@ public static class AdpcmXqCodec
                     cancellationToken.ThrowIfCancellationRequested();
 
                 if ((ctx.ConfigFlags & NoiseShapingDynamic) != 0)
-                    ctx.Channels[ch].ShapingWeight = ctx.DynamicShapingArray![i];
+                    ctx.Channels[ch].ShapingWeight = dynamicShaping![i];
 
                 shiftbits |= EncodeSample(ctx, ch, samples, sampleOffset, inbufcount - i) << numbits;
                 sampleOffset += nch;
@@ -613,10 +696,58 @@ public static class AdpcmXqCodec
         }
     }
 
+    // Lookup tables for the lookahead search, built from the same formulas the search used to
+    // evaluate inline - the search runs millions of times per second, and these turn its
+    // repeated shifts, adds and clamps into one load each (1.5x faster on one core). Indexed
+    // [stepIndex * 8 + (nibble & 7)].
+    //  DeltaTable: the magnitude a nibble adds at a step index (step/8 + step/4 + step/2 + step).
+    //  NextIndexTable: the step index after that nibble, clamped to 0..88.
+    //  TryMask: for each first-choice nibble, the other nibbles adpcm-xq's search also tries -
+    //  the four maximum-magnitude ones, and those within 3 quantizer steps of it.
+    private static readonly int[] DeltaTable = BuildDeltaTable();
+    private static readonly int[] NextIndexTable = BuildNextIndexTable();
+    private static readonly ushort[] TryMask = BuildTryMask();
+
+    private static int[] BuildDeltaTable()
+    {
+        var table = new int[89 * 8];
+        for (int index = 0; index <= 88; index++)
+        {
+            int step = StepTable[index];
+            for (int n = 0; n < 8; n++)
+            {
+                int delta = step >> 3;
+                if ((n & 1) != 0) delta += step >> 2;
+                if ((n & 2) != 0) delta += step >> 1;
+                if ((n & 4) != 0) delta += step;
+                table[index * 8 + n] = delta;
+            }
+        }
+        return table;
+    }
+
+    private static int[] BuildNextIndexTable()
+    {
+        var table = new int[89 * 8];
+        for (int index = 0; index <= 88; index++)
+            for (int n = 0; n < 8; n++)
+                table[index * 8 + n] = Clip(index + IndexTable4Bit[n], 0, 88);
+        return table;
+    }
+
+    private static ushort[] BuildTryMask()
+    {
+        var masks = new ushort[16];
+        for (int nibble = 0; nibble < 16; nibble++)
+            for (int test = 0; test < 16; test++)
+                if (test != nibble && ((~test & 0x7) == 0 || Math.Abs(NibbleToDelta4(nibble) - NibbleToDelta4(test)) <= 3))
+                    masks[nibble] |= (ushort)(1 << test);
+        return masks;
+    }
+
     private static int EncodeSample(AdpcmContext ctx, int ch, short[] samples, int sampleOffset, int numSamplesRemaining)
     {
         ref AdpcmChannel chan = ref ctx.Channels[ch];
-        int step = StepTable[chan.Index];
         int flags = ctx.ConfigFlags;
         int csample = samples[sampleOffset];
 
@@ -628,17 +759,15 @@ public static class AdpcmXqCodec
 
         MinError4Bit(chan, ctx.NumChannels, csample, samples, sampleOffset, flags, out int nibble, ulong.MaxValue);
 
-        int trialDelta = step >> 3;
-        if ((nibble & 1) != 0) trialDelta += step >> 2;
-        if ((nibble & 2) != 0) trialDelta += step >> 1;
-        if ((nibble & 4) != 0) trialDelta += step;
+        int entry = chan.Index * 8 + (nibble & 0x07);
+        int trialDelta = DeltaTable[entry];
 
         if ((nibble & 8) != 0)
             chan.PcmData -= trialDelta;
         else
             chan.PcmData += trialDelta;
 
-        chan.Index = Clip(chan.Index + IndexTable4Bit[nibble & 0x07], 0, 88);
+        chan.Index = NextIndexTable[entry];
         chan.PcmData = Clip16(chan.PcmData);
 
         if ((flags & NoiseShapingEnabledMask) != 0)
@@ -647,28 +776,27 @@ public static class AdpcmXqCodec
         return nibble;
     }
 
+    // adpcm-xq's lookahead search (min_error_4bit): the squared error of the best path through
+    // the next samples, trying the first-choice nibble and, unless told not to branch, the
+    // nibbles near it. The order nibbles are tried in, and the pruning, are unchanged, so the
+    // chosen nibbles are exactly adpcm-xq's.
     private static ulong MinError4Bit(in AdpcmChannel pchan, int nch, int csample, short[] samples, int sampleOffset, int flags, out int bestNibble, ulong maxError)
     {
         int delta = csample - pchan.PcmData;
         AdpcmChannel chan = pchan;
         int step = StepTable[chan.Index];
-        int trialDelta = step >> 3;
         int nibble;
 
-        if (delta < 0)
-        {
-            int mag = ((-delta << 2) + (step & 3) + ((step & 1) << 1)) / step;
-            nibble = 0x8 | Math.Min(mag, 7);
-        }
-        else
-        {
-            int mag = ((delta << 2) + (step & 3) + ((step & 1) << 1)) / step;
-            nibble = Math.Min(mag, 7);
-        }
+        // The quantizer: (|delta| * 4 + rounding) / step, capped at 7 - as three comparisons
+        // instead of a division. q >= k exactly when num >= k * step, so this is the same q.
+        int num = ((delta < 0 ? -delta : delta) << 2) + (step & 3) + ((step & 1) << 1);
+        int mag = num >= 4 * step ? 4 : 0;
+        if (num >= (mag + 2) * step) mag += 2;
+        if (num >= (mag + 1) * step) mag += 1;
+        nibble = delta < 0 ? 0x8 | mag : mag;
 
-        if ((nibble & 1) != 0) trialDelta += step >> 2;
-        if ((nibble & 2) != 0) trialDelta += step >> 1;
-        if ((nibble & 4) != 0) trialDelta += step;
+        int baseEntry = chan.Index * 8;
+        int trialDelta = DeltaTable[baseEntry + mag];
 
         if ((nibble & 8) != 0)
             chan.PcmData -= trialDelta;
@@ -683,17 +811,18 @@ public static class AdpcmXqCodec
         if ((flags & LookaheadDepthMask) == 0 || minError >= maxError)
             return minError;
 
-        chan.Index = Clip(chan.Index + IndexTable4Bit[nibble & 0x07], 0, 88);
+        chan.Index = NextIndexTable[baseEntry + mag];
 
+        int nextSample = samples[sampleOffset + nch];
         int csample2;
         if ((flags & NoiseShapingEnabledMask) != 0)
         {
             chan.Error += chan.PcmData;
-            csample2 = NoiseShape(ref chan, samples[sampleOffset + nch]);
+            csample2 = NoiseShape(ref chan, nextSample);
         }
         else
         {
-            csample2 = samples[sampleOffset + nch];
+            csample2 = nextSample;
         }
 
         minError += MinError4Bit(chan, nch, csample2, samples, sampleOffset + nch, flags - 1, out _, maxError - minError);
@@ -701,24 +830,15 @@ public static class AdpcmXqCodec
         if ((flags & LookaheadNoBranching) != 0)
             return minError;
 
-        for (int testnbl = 0; testnbl <= 0xF; testnbl++)
+        // LOOKAHEAD_EXHAUSTIVE (0x800) would try every nibble; never set by this app, kept for fidelity.
+        int tries = (flags & 0x800) != 0 ? 0xFFFF & ~(1 << nibble) : TryMask[nibble];
+        while (tries != 0)
         {
-            if (testnbl == nibble)
-                continue;
+            int testnbl = System.Numerics.BitOperations.TrailingZeroCount(tries); // ascending, as before
+            tries &= tries - 1;
 
-            bool tryIt = (flags & 0x800) != 0 // LOOKAHEAD_EXHAUSTIVE (never set by this app, kept for fidelity)
-                || (~testnbl & 0x7) == 0
-                || Math.Abs(NibbleToDelta4(nibble) - NibbleToDelta4(testnbl)) <= 3;
-
-            if (!tryIt)
-                continue;
-
-            int td = step >> 3;
             AdpcmChannel c2 = pchan;
-
-            if ((testnbl & 1) != 0) td += step >> 2;
-            if ((testnbl & 2) != 0) td += step >> 1;
-            if ((testnbl & 4) != 0) td += step;
+            int td = DeltaTable[baseEntry + (testnbl & 7)];
 
             if ((testnbl & 8) != 0)
                 c2.PcmData -= td;
@@ -733,17 +853,17 @@ public static class AdpcmXqCodec
 
             if (error < threshold)
             {
-                c2.Index = Clip(c2.Index + IndexTable4Bit[testnbl & 0x07], 0, 88);
+                c2.Index = NextIndexTable[baseEntry + (testnbl & 7)];
 
                 int cs2;
                 if ((flags & NoiseShapingEnabledMask) != 0)
                 {
                     c2.Error += c2.PcmData;
-                    cs2 = NoiseShape(ref c2, samples[sampleOffset + nch]);
+                    cs2 = NoiseShape(ref c2, nextSample);
                 }
                 else
                 {
-                    cs2 = samples[sampleOffset + nch];
+                    cs2 = nextSample;
                 }
 
                 error += MinError4Bit(c2, nch, cs2, samples, sampleOffset + nch, flags - 1, out _, threshold - error);

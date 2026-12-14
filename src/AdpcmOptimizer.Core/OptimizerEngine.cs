@@ -38,10 +38,11 @@ public sealed class OptimizerEngine
         var baseAudio = await Task.Run(() =>
         {
             var source = WavFile.Load(inputPath, cancellationToken);
-            sourceLufs = LoudnessMeter.MeasureIntegratedLufs(source, cancellationToken);
-            sourceTp = TruePeakMeter.MeasureDbtp(source, cancellationToken: cancellationToken);
+            var measuring = MeasureSourceAsync(source, cancellationToken);
+            var prepared = AudioPreprocessor.PrepareBase(source, settings, cancellationToken);
+            (sourceLufs, sourceTp) = measuring.GetAwaiter().GetResult();
             Log?.Invoke($"Original file: {sourceLufs:F2} LUFS, {sourceTp:F2} dBTP");
-            return AudioPreprocessor.PrepareBase(source, settings, cancellationToken);
+            return prepared;
         }, cancellationToken).ConfigureAwait(false);
 
         // Preview of what the currently configured (baseline) settings alone would produce,
@@ -50,7 +51,7 @@ public sealed class OptimizerEngine
         // the signal's crest factor and therefore the achievable LUFS/True Peak after gain
         // staging, so the winning candidate's actual result (logged again near the end, right
         // before "Final encoding...") can legitimately differ from this preview.
-        _ = AudioPreprocessor.FinishFromBase(baseAudio, settings, out var baselineNormalization, cancellationToken);
+        var baselineAudio = AudioPreprocessor.FinishFromBase(baseAudio, settings, out var baselineNormalization, cancellationToken);
         Log?.Invoke($"Prepared audio (baseline lowpass, before search): {baselineNormalization.AchievedLufs:F2} LUFS, {baselineNormalization.AchievedTruePeakDbtp:F2} dBTP");
         LogNormalizationResult(baselineNormalization, sourceLufs, sourceTp);
 
@@ -72,7 +73,15 @@ public sealed class OptimizerEngine
         // from scratch for an identical result. Cache it per distinct pair instead. Keyed
         // against the scoring (possibly excerpted) audio -- the final full-file encode below
         // is prepared separately since it must always run on the complete, un-excerpted file.
-        var preparedCache = new ConcurrentDictionary<(bool LowpassEnabled, double LowpassCutoffHz, double TruePeakCeilingDbtp), AudioBuffer>();
+        var preparedCache = new ConcurrentDictionary<(bool LowpassEnabled, double LowpassCutoffHz, double TruePeakCeilingDbtp), (AudioBuffer Audio, NormalizationResult Normalization)>();
+
+        // Scoring the whole file means candidates prepare exactly what the baseline preview
+        // above and the final encode below prepare - same audio, same options (a candidate's
+        // options are the settings with its own lowpass and normalization on). The baseline
+        // is handed to the candidates, and the winner's preparation to the final encode,
+        // instead of preparing the same audio again.
+        if (excerptPlan.IsWholeFile && settings.NormalizeEnabled)
+            preparedCache[(settings.LowpassEnabled, settings.LowpassCutoffHz, settings.TruePeakCeilingDbtp)] = (baselineAudio, baselineNormalization);
         var evaluated = new ConcurrentBag<OptimizationResult>();
         var bestLock = new object();
         OptimizationResult? best = null;
@@ -161,7 +170,12 @@ public sealed class OptimizerEngine
         finalPrep.TruePeakCeilingDbtp = best.Candidate.TruePeakCeilingDbtp;
         finalPrep.NormalizeEnabled = true;
 
-        var finalAudio = AudioPreprocessor.FinishFromBase(baseAudio, finalPrep, out var normalization, cancellationToken);
+        NormalizationResult normalization;
+        AudioBuffer finalAudio;
+        if (excerptPlan.IsWholeFile && preparedCache.TryGetValue((finalPrep.LowpassEnabled, finalPrep.LowpassCutoffHz, finalPrep.TruePeakCeilingDbtp), out var preparedBest))
+            (finalAudio, normalization) = preparedBest;
+        else
+            finalAudio = AudioPreprocessor.FinishFromBase(baseAudio, finalPrep, out normalization, cancellationToken);
         Log?.Invoke($"Prepared audio (ready for ADPCM encoding): {normalization.AchievedLufs:F2} LUFS, {normalization.AchievedTruePeakDbtp:F2} dBTP");
         LogNormalizationResult(normalization, sourceLufs, sourceTp);
 
@@ -254,11 +268,11 @@ public sealed class OptimizerEngine
         var pcm = await Task.Run(() =>
         {
             var source = WavFile.Load(inputPath, cancellationToken);
-            sourceLufs = LoudnessMeter.MeasureIntegratedLufs(source, cancellationToken);
-            sourceTp = TruePeakMeter.MeasureDbtp(source, cancellationToken: cancellationToken);
+            var measuring = MeasureSourceAsync(source, cancellationToken);
+            prepared = AudioPreprocessor.Prepare(source, settings, out normalization, cancellationToken);
+            (sourceLufs, sourceTp) = measuring.GetAwaiter().GetResult();
             Log?.Invoke($"Original file: {sourceLufs:F2} LUFS, {sourceTp:F2} dBTP");
 
-            prepared = AudioPreprocessor.Prepare(source, settings, out normalization, cancellationToken);
             Log?.Invoke($"Prepared audio (ready for ADPCM encoding): {normalization.AchievedLufs:F2} LUFS, {normalization.AchievedTruePeakDbtp:F2} dBTP");
 
             if (settings.SilencePaddingEnabled && settings.SilencePaddingSeconds > 0.0)
@@ -358,12 +372,12 @@ public sealed class OptimizerEngine
         {
             var source = WavFile.Load(inputPath, cancellationToken);
             Log?.Invoke($"Source: {source.SampleRate} Hz, {source.ChannelCount} ch, {source.SampleCount / (double)source.SampleRate:F1}s");
-            sourceLufs = LoudnessMeter.MeasureIntegratedLufs(source, cancellationToken);
-            sourceTp = TruePeakMeter.MeasureDbtp(source, cancellationToken: cancellationToken);
+            var measuring = MeasureSourceAsync(source, cancellationToken);
+            var prepared = AudioPreprocessor.Prepare(source, settings, out normalization, cancellationToken);
+            (sourceLufs, sourceTp) = measuring.GetAwaiter().GetResult();
             Log?.Invoke($"Original file: {sourceLufs:F2} LUFS, {sourceTp:F2} dBTP");
             ProgressChanged?.Invoke(15);
 
-            var prepared = AudioPreprocessor.Prepare(source, settings, out normalization, cancellationToken);
             Log?.Invoke($"Prepared audio: {prepared.SampleRate} Hz, {prepared.ChannelCount} ch, {normalization.AchievedLufs:F2} LUFS, {normalization.AchievedTruePeakDbtp:F2} dBTP");
             ProgressChanged?.Invoke(80);
 
@@ -577,7 +591,7 @@ public sealed class OptimizerEngine
         ProcessingOptions settings,
         AdpcmOptions adpcmOptions,
         OptimizationCandidate candidate,
-        ConcurrentDictionary<(bool LowpassEnabled, double LowpassCutoffHz, double TruePeakCeilingDbtp), AudioBuffer> preparedCache,
+        ConcurrentDictionary<(bool LowpassEnabled, double LowpassCutoffHz, double TruePeakCeilingDbtp), (AudioBuffer Audio, NormalizationResult Normalization)> preparedCache,
         Action<int>? onProgress,
         CancellationToken cancellationToken)
     {
@@ -587,7 +601,7 @@ public sealed class OptimizerEngine
         prep.TruePeakCeilingDbtp = candidate.TruePeakCeilingDbtp;
         prep.NormalizeEnabled = true;
 
-        var prepared = GetOrPrepare(baseAudio, prep, preparedCache, cancellationToken);
+        var prepared = GetOrPrepare(baseAudio, prep, preparedCache, cancellationToken).Audio;
         var pcm = prepared.ToPcm16(prep.DitherMode);
 
         byte[] encoded = AdpcmXqCodec.Encode(pcm, candidate.LookaheadLevel, candidate.NoiseShapingEnabled, adpcmOptions.BlockSizePow2, onProgress, cancellationToken);
@@ -618,15 +632,20 @@ public sealed class OptimizerEngine
         return $"{ts.Seconds}s";
     }
 
-    private static AudioBuffer GetOrPrepare(
+    private static (AudioBuffer Audio, NormalizationResult Normalization) GetOrPrepare(
         AudioBuffer baseAudio,
         ProcessingOptions prep,
-        ConcurrentDictionary<(bool LowpassEnabled, double LowpassCutoffHz, double TruePeakCeilingDbtp), AudioBuffer> preparedCache,
+        ConcurrentDictionary<(bool LowpassEnabled, double LowpassCutoffHz, double TruePeakCeilingDbtp), (AudioBuffer Audio, NormalizationResult Normalization)> preparedCache,
         CancellationToken cancellationToken)
     {
         var key = (prep.LowpassEnabled, prep.LowpassCutoffHz, prep.TruePeakCeilingDbtp);
-        return preparedCache.GetOrAdd(key, _ => AudioPreprocessor.FinishFromBase(baseAudio, prep, cancellationToken));
+        return preparedCache.GetOrAdd(key, _ => (AudioPreprocessor.FinishFromBase(baseAudio, prep, out var normalization, cancellationToken), normalization));
     }
+
+    // The source's loudness and true peak are only reported - nothing downstream uses them - so
+    // they are measured while the audio is being resampled and prepared.
+    private static Task<(double Lufs, double TruePeak)> MeasureSourceAsync(AudioBuffer source, CancellationToken cancellationToken)
+        => Task.Run(() => (LoudnessMeter.MeasureIntegratedLufs(source, cancellationToken), TruePeakMeter.MeasureDbtp(source, cancellationToken: cancellationToken)), cancellationToken);
 
     private static double Score(SignalMetricsResult metrics)
         => (metrics.SnrDb * 2.0) + metrics.PsnrDb - (metrics.Rmse * 100.0) - Math.Abs(metrics.PeakErrorDb);
