@@ -12,7 +12,7 @@
     <RootNamespace>AdpcmOptimizer.App</RootNamespace>
     <!-- The one version number: the title bar, About, the update check and tools/Release.ps1 all
          read it. Bump it here only. -->
-    <Version>2.0</Version>
+    <Version>2.1</Version>
     <Product>ADPCM Optimizer</Product>
     <Company>Magnar Harestad</Company>
     <Copyright>(c) 2026 Magnar Harestad</Copyright>

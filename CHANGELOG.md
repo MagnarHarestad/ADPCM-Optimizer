@@ -3,6 +3,21 @@
 Each release's section is its release notes on GitHub and on the website: tools/Release.ps1 reads
 the section headed with the version it releases. Newest first.
 
+## v2.1 - 2026-12-15
+
+**Much faster**, with exactly the same results: every file, score and report comes out bit for bit
+as in 2.0.
+
+- **Optimize & Convert** about 4x faster (a 3-minute song at typical settings: 46 s -> 11 s), and
+  **Convert** with lookahead 8 and noise shaping 3.5x (71 s -> 20 s).
+- **Export Resampled WAV** about 7x faster, **Analyze Existing Files** about 7x.
+- The resampler, lowpass filter and true-peak meter now use all CPU cores; the true-peak meter also
+  does its work in a single pass.
+- With noise shaping on, the two stereo channels are encoded at the same time, so stereo takes about
+  as long as mono. The encoder itself is 1.5x faster on one core.
+- The original file is measured while it is being resampled, and whole-file scoring reuses audio it
+  has already prepared.
+- ADPCM Optimizer is now licensed under the GNU GPL, version 2 or later.
 ## v2.0 - 2026-12-13
 
 ADPCM Optimizer for **Windows, macOS and Linux**: the app is rebuilt on .NET 10 and Avalonia, with a
