@@ -36,7 +36,8 @@ IMA ADPCM. Owner: Magnar Harestad.
   (git-ignored). It refuses while the app runs from there; never kill the app - ask to close it.
 - Release (only when Magnar asks): bump `<Version>`, add a `## vX.Y - date` section to
   `CHANGELOG.md`, commit and push, then `.\tools\Release.ps1` (`-DryRun` first to check). It
-  builds Windows and Linux locally, tags, publishes the release, and dispatches
+  builds Windows and Linux locally (both at once, at low priority, each with a build folder kept in
+  `out/build/`), tags, publishes the release, and dispatches
   `.github/workflows/macos-release.yml` for the Mac packages (the only CI job; dispatch-only).
 - Regenerate the website screenshots after visible UI changes:
   `$env:ADPCM_SCREENSHOTS = "docs/screenshots"; dotnet test --filter Screenshots`.

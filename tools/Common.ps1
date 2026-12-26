@@ -42,6 +42,35 @@ function Publish-App([string] $rid, [string] $version, [string] $dir) {
     }
 }
 
+# The same for several systems at once: $dirs has each system's folder by its name (win-x64, linux-x64).
+# Each has a build folder of its own (out\build\<system>, kept, so the next build is quicker), as they
+# would write over each other's files in one. They share the processor's threads, less two, and run
+# at below-normal priority, so the computer stays usable.
+function Publish-Apps([System.Collections.IDictionary] $dirs, [string] $version) {
+    [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
+    $workers = [Math]::Max([Math]::Floor(([Environment]::ProcessorCount - 2) / $dirs.Count), 1)
+    $out = Join-Path $script:RepoRoot 'out'
+    $builds = foreach ($rid in $dirs.Keys) {
+        if (Test-Path -LiteralPath $dirs[$rid]) { Remove-Item -LiteralPath $dirs[$rid] -Recurse -Force }
+        $log = Join-Path $out "$rid.log"
+        $build = Start-Process -FilePath 'dotnet' -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.errors" -ArgumentList @(
+            'publish', "`"$script:AppProject`"", '-c', 'Release', '-r', $rid, '--self-contained', 'true', "-m:$workers",
+            '--artifacts-path', "`"$(Join-Path $out "build\$rid")`"",
+            '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:DebugType=none',
+            "-p:Version=$version", '-o', "`"$($dirs[$rid])`"", '-nologo', '-v', 'q')
+        $null = $build.Handle   # keeps the exit code readable
+        [pscustomobject]@{ Rid = $rid; Process = $build; Log = $log }
+    }
+    $failed = @()
+    foreach ($build in $builds) {
+        $build.Process.WaitForExit()
+        if ($build.Process.ExitCode -eq 0) { continue }
+        $failed += $build.Rid
+        Get-Content -LiteralPath $build.Log, "$($build.Log).errors" -Tail 40 | ForEach-Object { Write-Host $_ }
+    }
+    if ($failed) { throw "dotnet publish failed for $($failed -join ' and '); the log is in $out." }
+}
+
 # Writes Publish-latest\ADPCM-Optimizer.exe from a published folder, and manifest.json saying
 # which version and commit it is. Refuses while the exe there is running; never stops it.
 function Update-PublishLatest([string] $publishedDir, [string] $version, [string] $source) {

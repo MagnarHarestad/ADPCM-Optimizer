@@ -6,8 +6,8 @@
   1. Checks: a clean working tree on main, pushed to origin; no tag or release for this version
      yet; a "## vX.Y" section in CHANGELOG.md (its text becomes the release notes).
   2. Runs the tests.
-  3. Builds the Windows (.zip) and Linux (.tar.gz) packages on this PC into out\, with
-     SHA256SUMS.txt, and puts the same Windows build into Publish-latest\.
+  3. Builds the Windows (.zip) and Linux (.tar.gz) packages on this PC into out\, both at once,
+     with SHA256SUMS.txt, and puts the same Windows build into Publish-latest\.
   4. Tags the commit vX.Y, pushes the tag, and publishes the GitHub release with both packages.
   5. Starts the macos-release workflow, which builds the Mac apps (Apple Silicon and Intel - they
      can only be signed on a Mac) and adds them to the same release.
@@ -70,16 +70,21 @@ Invoke-Checked 'dotnet test' { dotnet test (Join-Path $RepoRoot 'AdpcmOptimizer.
 
 # ---- 3. packages
 $out = Join-Path $RepoRoot 'out'
-if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
+# All but the build folders, which make the next build quicker.
+Get-ChildItem -LiteralPath $out -Force | Where-Object { $_.Name -ne 'build' } | Remove-Item -Recurse -Force
 $pack = Join-Path $PSScriptRoot 'Pack.cs'
 $notices = Join-Path $RepoRoot 'THIRD-PARTY-NOTICES.md'
 $license = Join-Path $RepoRoot 'LICENSE'
 
-# Windows: the one exe, the license, the notices and a short README, in a folder named after the version.
+# Both systems at once, each in a folder named after the version.
 $winName = "ADPCM-Optimizer-$version-windows-x64"
 $winDir = Join-Path $out "win-x64\$winName"
-Publish-App 'win-x64' $version $winDir
+$linName = "ADPCM-Optimizer-$version-linux-x64"
+$linDir = Join-Path $out "linux-x64\$linName"
+Publish-Apps ([ordered]@{ 'win-x64' = $winDir; 'linux-x64' = $linDir }) $version
+
+# Windows: the one exe, the license, the notices and a short README.
 Copy-Item -LiteralPath $license, $notices -Destination $winDir
 [System.IO.File]::WriteAllText((Join-Path $winDir 'README.txt'), (@"
 ADPCM Optimizer $version for Windows 10 and 11 (x64)
@@ -94,9 +99,6 @@ Website, newer versions and release notes: https://magnarharestad.github.io/ADPC
 Invoke-Checked 'pack windows' { dotnet run $pack -- $winDir (Join-Path $out "$winName.zip") }
 
 # Linux: the one program (marked executable in the tar.gz), an icon and a menu entry.
-$linName = "ADPCM-Optimizer-$version-linux-x64"
-$linDir = Join-Path $out "linux-x64\$linName"
-Publish-App 'linux-x64' $version $linDir
 Copy-Item -LiteralPath $license, $notices -Destination $linDir
 Copy-Item -LiteralPath (Join-Path $RepoRoot 'docs\logo.png') -Destination (Join-Path $linDir 'adpcm-optimizer.png')
 [System.IO.File]::WriteAllText((Join-Path $linDir 'adpcm-optimizer.desktop'), (@"
