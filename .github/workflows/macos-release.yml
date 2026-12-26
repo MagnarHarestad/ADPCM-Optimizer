@@ -21,7 +21,10 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    # An Intel Mac for both architectures: GitHub is often short of Apple Silicon runners
+    # (macos-latest) and gives a job up after 15 minutes in the queue. .NET builds for either
+    # architecture from the other.
+    runs-on: macos-26-intel
     strategy:
       matrix:
         rid: [osx-arm64, osx-x64]
