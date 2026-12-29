@@ -283,18 +283,16 @@ internal static class HelpContent
           "removes the external dependency entirely and lets the app report real incremental progress " +
           "and support real mid-encode cancellation, neither of which was possible when shelling out.");
         Q("Does encoding use more than one CPU core?");
-        P("Yes, when noise shaping is off: ADPCM blocks reset their own predictor state from scratch " +
-          "(the first sample of every block is stored uncompressed, and once lookahead is 3 or higher " +
-          "the starting step-index is always freshly re-searched per block too), so independent blocks " +
-          "can safely be encoded on different cores in parallel with zero change to the output -- " +
-          "verified byte-identical to the old single-threaded result on a real file, with a 3.39x " +
-          "speedup on an 8-core machine. With noise shaping on, blocks can't be parallelized this way: " +
-          "its error-feedback state genuinely carries from one block into the next (not just a setting, " +
-          "but per-sample values only known once the previous block has actually finished encoding). " +
-          "The left and right channels of a stereo file never share encoder state, though, so they are " +
-          "encoded at the same time on two cores - again byte-identical, about twice as fast. (A related " +
-          "idea -- also parallelizing the smaller per-block step-index search -- was tried and measured " +
-          "net-neutral to slightly negative, so it was reverted rather than kept for no real benefit.)");
+        P("Yes, all of them once lookahead is 3 or higher. ADPCM blocks then start afresh: the first " +
+          "sample of every block is stored uncompressed, and its starting step-index is searched for " +
+          "anew. With noise shaping off, blocks are therefore independent and are simply encoded on " +
+          "different cores. With noise shaping on, one thing does carry over: the error the noise " +
+          "shaper feeds back. So the file is cut into long runs of blocks that are encoded at the same " +
+          "time, and the start of each run is then encoded again with the true error from the run " +
+          "before it, until the two agree exactly - which usually takes a single block. Below lookahead " +
+          "3, blocks follow each other, and only the left and right channels of a stereo file are " +
+          "encoded at the same time. The output is byte-identical to encoding block after block in " +
+          "every case.");
         Q("What else runs on several cores?");
         P("Everything that takes long in preparing and measuring the audio: the resampler, the lowpass " +
           "filter and the true-peak meter all split the file across every core, and the original file's " +

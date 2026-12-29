@@ -27,7 +27,10 @@ public static class AdpcmXqCodec
 
     private const int WaveFormatImaAdpcm = 0x0011;
 
-    private static readonly int[] StepTable =
+    // The fewest blocks worth encoding as a run of their own when noise shaping ties them together.
+    private const int MinBlocksPerRun = 32;
+
+    internal static readonly int[] StepTable =
     {
         7, 8, 9, 10, 11, 12, 13, 14,
         16, 17, 19, 21, 23, 25, 28, 31,
@@ -56,6 +59,7 @@ public static class AdpcmXqCodec
     private sealed class AdpcmContext
     {
         public readonly AdpcmChannel[] Channels = new AdpcmChannel[2];
+        public readonly LookaheadSearch Search = new();
         public readonly int NumChannels;
         public readonly int SampleRate;
         public readonly int ConfigFlags;
@@ -174,6 +178,20 @@ public static class AdpcmXqCodec
             return (blockInput, 0);
         }
 
+        // The dynamic noise-shaping curve of every block: computed from the input alone, each block
+        // continuing from the last value of the one before.
+        short[]?[] GenerateAllDns()
+        {
+            var curves = new short[]?[blocks.Count];
+            short lastWeight = 0;
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                var (blockInput, blockInOffset) = PrepareBlockInput(blocks[i]);
+                curves[i] = GenerateBlockDns(blockInput, blockInOffset, blocks[i].ThisBlockAdpcmSamples, numChannels, sampleRate, ref lastWeight);
+            }
+            return curves;
+        }
+
         // Blocks can be encoded independently -- in parallel, across cores -- ONLY when both:
         //  - noise shaping is off. Dynamic noise shaping explicitly carries ctx.LastShapingWeight
         //    from one block into the next (see EncodeBlock/GenerateDnsValues), a genuine
@@ -232,6 +250,81 @@ public static class AdpcmXqCodec
                 }
             });
         }
+        else if (noiseShapingMode == NoiseShapingDynamic && (lookaheadLevel & LookaheadDepthMask) >= 3 && blocks.Count >= 2 * MinBlocksPerRun)
+        {
+            // Dynamic noise shaping with lookahead >= 3: every block starts from its own first sample
+            // and its own step index search, so all that reaches it from the block before is the
+            // channel's noise-shaping error (and the shaping curve, worked out for all blocks first;
+            // and the step index, for a last block that is nothing but its header sample).
+            // So each channel is cut into runs of blocks, encoded at the same time as if the error
+            // before them were zero. Then, in order, each run is encoded again from its start with
+            // the true error, until a block ends with the error it ended with the first time: from
+            // there on everything is what encoding block after block gives. That error fades out
+            // within a block or a few, so little is encoded twice - and if it never did, the result
+            // would still be right, only slower.
+            var dynamicShaping = GenerateAllDns();
+            int runLength = Math.Max(MinBlocksPerRun, (blocks.Count + 2 * Environment.ProcessorCount - 1) / (2 * Environment.ProcessorCount));
+            int runs = (blocks.Count + runLength - 1) / runLength;
+            var ends = new (int Error, int Index)[numChannels][];
+            for (int ch = 0; ch < numChannels; ch++)
+                ends[ch] = new (int, int)[blocks.Count];
+
+            int completedBlocks = 0;
+            int lastReportedPercent = -1;
+            var progressLock = new object();
+            var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount), CancellationToken = cancellationToken };
+
+            void EncodeOne(AdpcmContext ctx, int ch, int i)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var plan = blocks[i];
+                var (blockInput, blockInOffset) = PrepareBlockInput(plan);
+                EncodeBlockChannel(ctx, ch, output, plan.OutputByteOffset, blockInput, blockInOffset, plan.ThisBlockAdpcmSamples, dynamicShaping[i], cancellationToken);
+            }
+
+            Parallel.For(0, runs * numChannels, options, job =>
+            {
+                int ch = job % numChannels;
+                int start = job / numChannels * runLength;
+                var ctx = new AdpcmContext(numChannels, sampleRate, lookaheadLevel & LookaheadDepthMask, noiseShapingMode);
+                for (int i = start; i < Math.Min(start + runLength, blocks.Count); i++)
+                {
+                    EncodeOne(ctx, ch, i);
+                    ends[ch][i] = (ctx.Channels[ch].Error, ctx.Channels[ch].Index);
+
+                    if (onProgress != null)
+                    {
+                        int done = Interlocked.Increment(ref completedBlocks);
+                        int percent = (int)(done * 100L / (blocks.Count * (long)numChannels));
+                        lock (progressLock)
+                        {
+                            if (percent > lastReportedPercent)
+                            {
+                                lastReportedPercent = percent;
+                                onProgress(percent);
+                            }
+                        }
+                    }
+                }
+            });
+
+            Parallel.For(0, numChannels, options, ch =>
+            {
+                var ctx = new AdpcmContext(numChannels, sampleRate, lookaheadLevel & LookaheadDepthMask, noiseShapingMode);
+                for (int start = runLength; start < blocks.Count; start += runLength)
+                {
+                    (ctx.Channels[ch].Error, ctx.Channels[ch].Index) = ends[ch][start - 1];
+                    for (int i = start; i < blocks.Count; i++)
+                    {
+                        EncodeOne(ctx, ch, i);
+                        var before = ends[ch][i];
+                        ends[ch][i] = (ctx.Channels[ch].Error, ctx.Channels[ch].Index);
+                        if (ends[ch][i] == before)
+                            break;
+                    }
+                }
+            });
+        }
         else if (numChannels == 2 && blocks.Count > 1)
         {
             // Stereo that has to run block after block (noise shaping on, or lookahead below 3):
@@ -242,17 +335,7 @@ public static class AdpcmXqCodec
             // blocks first. Then left and right are encoded at the same time, each in exactly
             // the order the single-threaded loop used: byte-identical output, and stereo now takes
             // about as long as mono (it took twice as long).
-            short[]?[]? dynamicShaping = null;
-            if (noiseShapingMode == NoiseShapingDynamic)
-            {
-                dynamicShaping = new short[blocks.Count][];
-                short lastWeight = 0;
-                for (int i = 0; i < blocks.Count; i++)
-                {
-                    var (blockInput, blockInOffset) = PrepareBlockInput(blocks[i]);
-                    dynamicShaping[i] = GenerateBlockDns(blockInput, blockInOffset, blocks[i].ThisBlockAdpcmSamples, numChannels, sampleRate, ref lastWeight);
-                }
-            }
+            short[]?[]? dynamicShaping = noiseShapingMode == NoiseShapingDynamic ? GenerateAllDns() : null;
 
             int completedBlocks = 0;
             int lastReportedPercent = -1;
@@ -670,6 +753,9 @@ public static class AdpcmXqCodec
 
             int sampleOffset = inOffset + ch;
 
+            var search = ctx.Search;
+            search.SetSamples(samples, sampleOffset, nch, inbufcount);
+
             for (int i = 0; i < inbufcount; i++)
             {
                 if ((i & 511) == 0)
@@ -678,7 +764,7 @@ public static class AdpcmXqCodec
                 if ((ctx.ConfigFlags & NoiseShapingDynamic) != 0)
                     ctx.Channels[ch].ShapingWeight = dynamicShaping![i];
 
-                shiftbits |= EncodeSample(ctx, ch, samples, sampleOffset, inbufcount - i) << numbits;
+                shiftbits |= EncodeSample(ctx, ch, search, i, samples, sampleOffset, inbufcount - i) << numbits;
                 sampleOffset += nch;
 
                 numbits += bps;
@@ -704,9 +790,9 @@ public static class AdpcmXqCodec
     //  NextIndexTable: the step index after that nibble, clamped to 0..88.
     //  TryMask: for each first-choice nibble, the other nibbles adpcm-xq's search also tries -
     //  the four maximum-magnitude ones, and those within 3 quantizer steps of it.
-    private static readonly int[] DeltaTable = BuildDeltaTable();
-    private static readonly int[] NextIndexTable = BuildNextIndexTable();
-    private static readonly ushort[] TryMask = BuildTryMask();
+    internal static readonly int[] DeltaTable = BuildDeltaTable();
+    internal static readonly int[] NextIndexTable = BuildNextIndexTable();
+    internal static readonly ushort[] TryMask = BuildTryMask();
 
     private static int[] BuildDeltaTable()
     {
@@ -745,7 +831,7 @@ public static class AdpcmXqCodec
         return masks;
     }
 
-    private static int EncodeSample(AdpcmContext ctx, int ch, short[] samples, int sampleOffset, int numSamplesRemaining)
+    private static int EncodeSample(AdpcmContext ctx, int ch, LookaheadSearch search, int position, short[] samples, int sampleOffset, int numSamplesRemaining)
     {
         ref AdpcmChannel chan = ref ctx.Channels[ch];
         int flags = ctx.ConfigFlags;
@@ -757,7 +843,10 @@ public static class AdpcmXqCodec
         if ((flags & LookaheadDepthMask) > numSamplesRemaining - 1)
             flags = (flags & ~LookaheadDepthMask) + (numSamplesRemaining - 1);
 
-        MinError4Bit(chan, ctx.NumChannels, csample, samples, sampleOffset, flags, out int nibble, ulong.MaxValue);
+        int nibble = search.NextNibble(chan.PcmData, chan.Index, chan.Error, csample, position, flags & LookaheadDepthMask,
+            chan.ShapingWeight, (flags & NoiseShapingEnabledMask) != 0);
+        if (nibble < 0)
+            MinError4Bit(chan, ctx.NumChannels, csample, samples, sampleOffset, flags, out nibble, ulong.MaxValue);
 
         int entry = chan.Index * 8 + (nibble & 0x07);
         int trialDelta = DeltaTable[entry];

@@ -3,6 +3,18 @@
 Each release's section is its release notes on GitHub and on the website: tools/Release.ps1 reads
 the section headed with the version it releases. Newest first.
 
+## v2.2 - 2026-12-29
+
+**A faster encoder**, again with exactly the same results: every file and score comes out bit for bit
+as in 2.1.
+
+- **Noise shaping on**: **Convert** at lookahead 8 about 1.8x faster (a 100-second song: 8.6 s ->
+  4.9 s), and **Optimize & Convert** at lookahead 7-9 about 1.9x (20 s -> 11 s). Noise-shaped blocks
+  are now encoded on all CPU cores.
+- **High lookahead**: the search now skips paths that cannot win. How much that gives depends on the
+  music: a 49-second song at lookahead 10 without noise shaping went from 16 s to 3.9 s, while
+  lookahead 8 without noise shaping is about as fast as before.
+
 ## v2.1 - 2026-12-15
 
 **Much faster**, with exactly the same results: every file, score and report comes out bit for bit

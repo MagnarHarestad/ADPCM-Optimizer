@@ -60,6 +60,30 @@ public class ExactnessTests
         Assert.Equal("8A293D66BCDF7726DB043005B6133F9A", Hash(AdpcmXqCodec.Encode(pcm, 2, true, 10)));
     }
 
+    // The lookahead search and the encoding of noise-shaped blocks in parallel runs came after 2.1;
+    // these hashes are from the code before them (commit cb5845e). The first two end in a block that
+    // is only a header, which takes its step index from the block before it. The jumping, clipping
+    // ones reach every part of the search: the merged levels, the lower limit on the error, and
+    // adpcm-xq's own search where the predictor clips.
+    [Theory]
+    [InlineData(505 * 64 + 1, 1, false, 4, true, "5FE029C870923F191B8E1C30F5292A18")]
+    [InlineData(249 * 64 + 1, 2, false, 4, true, "5ECD91D0C2776DF0C39EB46FC1E85747")]
+    [InlineData(60000, 2, true, 6, true, "708A44F3F9423ED932F7E75AFF51F71D")]
+    [InlineData(20000, 2, true, 8, false, "F95C9F3C603EDDA0624F3E5FFA747A9C")]
+    public void Encode_HardCases_GiveTheSameBytesAsBefore(int samples, int channels, bool jumps, int lookahead, bool noiseShaping, string expected)
+    {
+        var audio = Signal(28604, (samples + 0.5) / 28604, channels);
+        if (jumps)
+            foreach (var channel in audio.Channels)
+                for (int i = 0; i < channel.Length; i++)
+                    channel[i] = JumpingSample(i, channel[i]);
+        Assert.Equal(samples, audio.SampleCount);
+        Assert.Equal(expected, Hash(AdpcmXqCodec.Encode(audio.ToPcm16(DitherModes.Tpdf), lookahead, noiseShaping, 8)));
+    }
+
+    // Quiet and far too loud by turns.
+    private static float JumpingSample(int i, float value) => i % 700 < 350 ? value * 0.1f : Math.Clamp(value * -2.2f, -1f, 1f);
+
     [Fact]
     public void ResampleAndLowpass_GiveTheSameSamplesAsBefore()
     {
